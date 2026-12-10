@@ -1,0 +1,29 @@
+# Security rules
+
+Rules for anyone changing Code Streak, including the future server and phone app.
+
+## Today: extension only
+
+1. **Usernames only.** Never ask for a password or token for LeetCode, Codeforces or GitHub.
+2. **Read only.** The extension never writes to any site.
+3. **No cookies.** Every request uses `credentials: 'omit'`.
+4. **Smallest permissions.** Host access only to the three sites; no content scripts, no `tabs`, no browsing history.
+5. **Errors over guesses.** If a site's answer is not in the expected form, show an error. Never show a number that might be wrong. `npm run check:sites` verifies the readers against the live sites.
+6. **No remote code.** Fonts, sounds and scripts ship inside the extension.
+
+## When a server is added
+
+1. **Store the minimum:** an account id, the three usernames, goals, reminder times, and a push-notification address. Nothing else.
+2. **No passwords of our own.** Sign in with an emailed link or a provider (Google, GitHub sign-in with no repository scope).
+3. **The server reads the same public data** the extension does. It needs no user tokens.
+4. **If a GitHub token is ever needed** (for private contributions): fine-grained, read-only, the user creates and can revoke it, stored encrypted, never sent to the browser or logged.
+5. **Secrets stay out of the repository.** Use environment variables; keep `.env` in `.gitignore`.
+6. **HTTPS only**, rate limits on every endpoint, and input validation on usernames (letters, digits, `-`, `_`).
+7. **Deletion works.** A user can delete their account and all stored data in one step.
+8. **Friends and leaderboards show public activity only**, and a user can leave a group or hide from the global board.
+
+## Third-party tools around it
+
+LeetHub and CFPusher are separate extensions that hold GitHub access able to write to
+repositories. They are not part of Code Streak. Review them at
+GitHub → Settings → Applications and revoke any that are no longer used.
