@@ -1,0 +1,98 @@
+/* Toolbar popup. Uses the color and type tokens defined in app.css. */
+
+body:has(.popup) {
+  min-height: 0;
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 300px;
+  margin: 0 auto;
+  padding: 20px;
+  text-align: center;
+}
+
+.popup h1 {
+  font-size: 28px;
+  line-height: 32px;
+  letter-spacing: -0.25px;
+}
+
+.sub {
+  margin: -6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 84px 1fr 36px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 6px;
+  text-align: left;
+  text-decoration: none;
+  color: var(--on-surface);
+  transition: background 150ms ease-out;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row:hover {
+  background: var(--card);
+}
+
+.row.lc {
+  --accent: var(--amber);
+}
+
+.row.cf {
+  --accent: var(--blue);
+}
+
+.row.gh {
+  --accent: var(--on-surface);
+}
+
+.row .name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.row .count {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.popup-links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.popup-links .text-button {
+  color: var(--muted);
+}
+
+.popup-links .text-button:hover {
+  color: var(--on-surface);
+}
