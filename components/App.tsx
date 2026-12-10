@@ -1,0 +1,452 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { browser } from 'wxt/browser';
+import {
+  SITE_NAMES,
+  clampMinutes,
+  dayKey,
+  describeLeft,
+  excludedRepos,
+  goals,
+  isConfigured,
+  isDone,
+  loadSnapshot,
+  saveSettings,
+  streak,
+  type RepoWork,
+  type Settings,
+  type SiteKey,
+  type Snapshot,
+  type Solved,
+} from '@/lib/core';
+import { Consistency } from './Consistency';
+import '@fontsource/crimson-pro/latin-600.css';
+import '@fontsource/lato/latin-400.css';
+import '@fontsource/lato/latin-700.css';
+import '@fontsource/source-code-pro/latin-400.css';
+import './app.css';
+
+const ENCOURAGEMENTS = [
+  'Small steps every day beat big steps some days.',
+  'You do not need to feel ready. You only need to start.',
+  'Every problem you solve today makes tomorrow easier.',
+  'Skill is built quietly, one accepted submission at a time.',
+  'Consistency is the talent. Keep showing up.',
+  'The hard part is opening the problem. Open it.',
+  'Future you is counting on the work you do today.',
+];
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function clock(time: number | Date): string {
+  return new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function send(type: 'refresh' | 'test-alert'): void {
+  browser.runtime.sendMessage({ type }).catch(() => {});
+}
+
+/** The full-page dashboard shown when the browser starts. */
+export function App() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [stale, setStale] = useState(false);
+
+  // This page is read fresh from disk, but the background script only updates when the
+  // extension is reloaded. If the two come from different builds, say so.
+  useEffect(() => {
+    browser.runtime
+      .sendMessage({ type: 'build' })
+      .then((build) => setStale(build !== __BUILD__))
+      .catch(() => setStale(true));
+  }, []);
+
+  useEffect(() => {
+    const load = () => void loadSnapshot().then(setSnapshot);
+    load();
+    browser.storage.onChanged.addListener(load);
+    send('refresh');
+    return () => browser.storage.onChanged.removeListener(load);
+  }, []);
+
+  if (!snapshot) return null;
+  const { settings, progress, history, activity } = snapshot;
+  const configured = isConfigured(settings);
+  const goal = goals(settings);
+  const done = isDone(progress, settings);
+  const now = new Date();
+  const message = ENCOURAGEMENTS[now.getDate() % ENCOURAGEMENTS.length];
+  const date = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+
+  return (
+    <main className="app">
+      {stale && (
+        <p className="banner" role="alert">
+          Code Streak was updated, but the browser is still running the old background part, so
+          reminders and new data will not work yet. Open <b>chrome://extensions</b> and click the
+          reload icon on Code Streak, then open this page again.
+        </p>
+      )}
+      <header className="head">
+        <span className="brand">
+          <img src="/icon/48.png" alt="" width={24} height={24} />
+          <span className="label">Code Streak · {date}</span>
+        </span>
+        <div className="title-row">
+          <h1>{done ? 'You showed up today.' : `${greeting()}. Keep building.`}</h1>
+          {done && <span className="stamp">Done today</span>}
+        </div>
+        <p className="lede">{message}</p>
+      </header>
+
+      {configured && (
+        <>
+          <section className="cards" aria-label="Daily progress">
+            {goal.lc > 0 && (
+              <SiteCard
+                kind="lc"
+                count={progress.lc.length}
+                goal={goal.lc}
+                error={progress.lcError}
+                link="https://leetcode.com/problemset/"
+              >
+                <SolvedList solved={progress.lc} />
+              </SiteCard>
+            )}
+            {goal.cf > 0 && (
+              <SiteCard
+                kind="cf"
+                count={progress.cf.length}
+                goal={goal.cf}
+                error={progress.cfError}
+                link="https://codeforces.com/problemset"
+              >
+                <SolvedList solved={progress.cf} />
+              </SiteCard>
+            )}
+            {goal.gh > 0 && (
+              <SiteCard
+                kind="gh"
+                count={progress.gh}
+                goal={goal.gh}
+                error={progress.ghError}
+                link={`https://github.com/${settings.github}`}
+              >
+                <RepoList repos={progress.ghRepos} settings={settings} />
+              </SiteCard>
+            )}
+            <StreakCard
+              history={history}
+              done={done}
+              left={describeLeft(progress, settings)}
+            />
+          </section>
+
+          <Consistency activity={activity} settings={settings} />
+        </>
+      )}
+
+      <footer className="page-foot">
+        {configured && (
+          <p className="checked">
+            Checked against your real public activity
+            {progress.checkedAt ? (
+              <>
+                {' at '}
+                <span className="mono">{clock(progress.checkedAt)}</span>
+              </>
+            ) : null}
+            .{' '}
+            <button type="button" className="text-button" onClick={() => send('refresh')}>
+              Check again
+            </button>
+          </p>
+        )}
+        <SettingsForm settings={settings} open={!configured} />
+      </footer>
+    </main>
+  );
+}
+
+function SiteCard(props: {
+  kind: SiteKey;
+  count: number;
+  goal: number;
+  error?: string;
+  link: string;
+  children: ReactNode;
+}) {
+  const { kind, count, goal, error, link, children } = props;
+  const name = SITE_NAMES[kind];
+  const left = goal - count;
+  const action =
+    kind === 'gh'
+      ? 'Open GitHub →'
+      : left > 0
+        ? `Solve ${left} more →`
+        : 'Practice more →';
+
+  return (
+    <article className={`card ${kind}`}>
+      <div className="card-body">
+        <header className="card-head">
+          <span className="label">{name}</span>
+          <span className="count">
+            {count}/{goal}
+          </span>
+        </header>
+        <div
+          className="segments"
+          style={{ gridTemplateColumns: `repeat(${goal}, 1fr)` }}
+          role="progressbar"
+          aria-valuenow={Math.min(count, goal)}
+          aria-valuemin={0}
+          aria-valuemax={goal}
+          aria-label={`${name} daily progress: ${count} of ${goal}`}
+        >
+          {Array.from({ length: goal }, (_, i) => (
+            <div key={i} className={i < count ? 'filled' : undefined} />
+          ))}
+        </div>
+        {error ? <p className="note error">Could not check: {error}</p> : children}
+      </div>
+      <a className="btn" href={link} target="_blank" rel="noreferrer">
+        {action}
+      </a>
+    </article>
+  );
+}
+
+function SolvedList({ solved }: { solved: Solved[] }) {
+  if (solved.length === 0) {
+    return <p className="note">Nothing accepted yet today. The first one is the hardest.</p>;
+  }
+  const sorted = [...solved].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+  return (
+    <ul className="solved">
+      {sorted.map((problem) => (
+        <li key={problem.id}>
+          <a href={problem.url} target="_blank" rel="noreferrer">
+            {problem.title}
+          </a>
+          {problem.time ? <span className="mono">{clock(problem.time * 1000)}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Repos pushed to today. Each can be left out of the goal, for example a repo of practice solutions. */
+function RepoList({ repos, settings }: { repos: RepoWork[]; settings: Settings }) {
+  async function toggle(repo: RepoWork) {
+    const name = repo.repo.toLowerCase();
+    const list = excludedRepos(settings.ghExclude);
+    const next = repo.counted
+      ? [...list, name]
+      : list.filter((item) => item !== name && item !== name.split('/')[1]);
+    await saveSettings({ ...settings, ghExclude: next.join(', ') });
+    send('refresh');
+  }
+
+  if (repos.length === 0) {
+    return <p className="note">No commits yet today. One small commit to a project counts.</p>;
+  }
+  return (
+    <ul className="solved repos">
+      {repos.map((repo) => (
+        <li key={repo.repo} className={repo.counted ? undefined : 'left-out'}>
+          <a href={`https://github.com/${repo.repo}`} target="_blank" rel="noreferrer" title={repo.repo}>
+            {repo.repo.split('/')[1] ?? repo.repo}
+          </a>
+          <span className="mono">{repo.count}</span>
+          <button type="button" className="text-button" onClick={() => toggle(repo)}>
+            {repo.counted ? "Don't count" : 'Count'}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StreakCard(props: { history: Record<string, boolean>; done: boolean; left: string }) {
+  const { history, done, left } = props;
+  const days = streak(history);
+  const today = new Date().toLocaleDateString([], { weekday: 'long' });
+
+  return (
+    <article className={done ? 'card streak met' : 'card streak'}>
+      <div className="card-body">
+        <header className="streak-head">
+          <span className="label">Goal streak</span>
+          <h2>
+            {days} day{days === 1 ? '' : 's'} in a row
+          </h2>
+        </header>
+        <p className="note">
+          {done
+            ? `${today} is locked in. Rest well and come back tomorrow.`
+            : `Still open: ${left}. Finish them to lock in ${today}.`}
+        </p>
+      </div>
+      <Week history={history} />
+    </article>
+  );
+}
+
+/** The last seven days, oldest first, with a filled square for each day the goal was met. */
+function Week({ history }: { history: Record<string, boolean> }) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - i));
+    return date;
+  });
+
+  return (
+    <div className="week" aria-label="Last 7 days">
+      {days.map((date, i) => {
+        const met = Boolean(history[dayKey(date)]);
+        const isToday = i === 6;
+        const classes = ['day', met && 'met', isToday && 'today'].filter(Boolean).join(' ');
+        const name = date.toLocaleDateString([], { weekday: 'long' });
+        const status = met ? 'Goal met' : isToday ? 'In progress' : 'Goal not met';
+        return (
+          <div key={i} className={classes}>
+            <i title={`${name}${isToday ? ' (Today)' : ''}: ${status}`} />
+            <span className="label">{date.toLocaleDateString([], { weekday: 'narrow' })}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SettingsForm({ settings, open }: { settings: Settings; open: boolean }) {
+  const [draft, setDraft] = useState(settings);
+  const [saved, setSaved] = useState(false);
+
+  // The GitHub card can change the leave-out list while this form is open.
+  useEffect(() => {
+    setDraft((current) => ({ ...current, ghExclude: settings.ghExclude }));
+  }, [settings.ghExclude]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const goal = (value: number) => Math.max(1, value || 1);
+    await saveSettings({
+      ...draft,
+      leetcode: draft.leetcode.trim(),
+      codeforces: draft.codeforces.trim(),
+      github: draft.github.trim(),
+      lcGoal: goal(draft.lcGoal),
+      cfGoal: goal(draft.cfGoal),
+      ghGoal: goal(draft.ghGoal),
+      remindMinutes: clampMinutes(draft.remindMinutes),
+    });
+    send('refresh');
+    setSaved(true);
+  }
+
+  const change = (patch: Partial<Settings>) => {
+    setDraft({ ...draft, ...patch });
+    setSaved(false);
+  };
+
+  const account = (label: string, key: 'leetcode' | 'codeforces' | 'github') => (
+    <label>
+      <span className="label">{label}</span>
+      <input type="text" value={draft[key]} onChange={(e) => change({ [key]: e.target.value })} />
+    </label>
+  );
+  const target = (label: string, key: 'lcGoal' | 'cfGoal' | 'ghGoal') => (
+    <label>
+      <span className="label">{label}</span>
+      <input
+        type="number"
+        min={1}
+        max={20}
+        value={draft[key]}
+        onChange={(e) => change({ [key]: Number(e.target.value) })}
+      />
+    </label>
+  );
+
+  return (
+    <details className="settings" open={open}>
+      <summary>
+        <span>{open ? 'Set up your daily goal' : 'Settings'}</span>
+        <span className="hint">Accounts, daily goals &amp; reminders</span>
+      </summary>
+      <form onSubmit={submit}>
+        {account('LeetCode username', 'leetcode')}
+        {target('LeetCode problems per day', 'lcGoal')}
+        {account('Codeforces handle', 'codeforces')}
+        {target('Codeforces problems per day', 'cfGoal')}
+        {account('GitHub username', 'github')}
+        {target('GitHub commits per day', 'ghGoal')}
+        <label className="wide">
+          <span className="label">GitHub repos to leave out of the goal</span>
+          <input
+            type="text"
+            placeholder="for example your solutions repo, comma separated"
+            value={draft.ghExclude}
+            onChange={(e) => change({ ghExclude: e.target.value })}
+          />
+        </label>
+        <p className="form-note">Leave a username empty to leave that site out of your goal.</p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.remind}
+            onChange={(e) => change({ remind: e.target.checked })}
+          />
+          <span>
+            Remind me every{' '}
+            <input
+              type="number"
+              className="inline"
+              min={5}
+              max={240}
+              step={5}
+              value={draft.remindMinutes}
+              aria-label="Minutes between reminders"
+              onChange={(e) => change({ remindMinutes: Number(e.target.value) })}
+            />{' '}
+            minutes until today's goal is done
+          </span>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.window}
+            onChange={(e) => change({ window: e.target.checked })}
+          />
+          Open a small reminder window in front of the browser
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.sound}
+            onChange={(e) => change({ sound: e.target.checked })}
+          />
+          Play a sound with each reminder
+        </label>
+        <p className="form-note">
+          Code Streak reads only your public profiles, using these usernames. It never asks for a
+          password, and everything it stores stays in this browser.
+        </p>
+        <div className="form-actions">
+          <button className="btn solid" type="submit">
+            Save
+          </button>
+          <button className="btn" type="button" onClick={() => send('test-alert')}>
+            Test reminder
+          </button>
+          {saved && <span className="saved">Saved</span>}
+        </div>
+      </form>
+    </details>
+  );
+}
