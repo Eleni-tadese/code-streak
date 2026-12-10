@@ -1,0 +1,26 @@
+import { defineConfig } from 'wxt';
+
+// A stamp shared by every file of one build, so a page can tell if the background script is older.
+const BUILD = String(Date.now());
+
+export default defineConfig({
+  modules: ['@wxt-dev/module-react'],
+  vite: () => ({ define: { __BUILD__: JSON.stringify(BUILD) } }),
+  manifest: ({ browser }) => ({
+    name: 'Code Streak',
+    description:
+      'Your daily LeetCode, Codeforces and GitHub goal, checked against your real public activity.',
+    permissions: [
+      'storage',
+      'alarms',
+      'notifications',
+      // Chrome needs a hidden "offscreen" page to play the reminder sound; Firefox does not.
+      ...(browser === 'firefox' ? [] : ['offscreen']),
+    ],
+    host_permissions: [
+      'https://leetcode.com/*',
+      'https://codeforces.com/*',
+      'https://github.com/*',
+    ],
+  }),
+});

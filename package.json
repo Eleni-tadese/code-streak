@@ -1,0 +1,33 @@
+{
+  "name": "code-streak",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Daily LeetCode + Codeforces goal tracker with verified progress and supportive reminders.",
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "icons": "node scripts/make-icons.mjs",
+    "chime": "node scripts/make-chime.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:sites": "node scripts/check-sites.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@fontsource/crimson-pro": "^5.3.1",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/source-code-pro": "^5.3.2",
+    "@wxt-dev/module-react": "^1.2.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wxt": "^0.21.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}
