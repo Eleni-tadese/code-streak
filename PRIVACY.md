@@ -24,11 +24,20 @@ This is the same information any visitor sees on those profile pages.
 - It is sent nowhere except the three sites above, to fetch your own public activity.
 - There is no Code Streak server, no analytics, and no advertising.
 
-## Looking up other people
+## Friends
 
-A username is public, so anyone can view anyone's public activity on these sites, with
-or without Code Streak. If friends or leaderboards are added later, they will show
-only this same public activity.
+You can add friends by their usernames to see their progress next to yours.
+
+- For each friend, Code Streak reads today's public activity only: accepted LeetCode
+  and Codeforces problems, and public GitHub commits. It is read the same way as your
+  own, without cookies.
+- The names and usernames you add, and today's numbers, are stored in your browser
+  only. Removing a friend deletes them.
+- Friends are checked only while the dashboard is open, at most every 15 minutes.
+- Nothing is sent to your friends, and they are not told. A username is public, so
+  anyone can view this same activity on the sites, with or without Code Streak.
+
+If leaderboards are added later, they will show only this same public activity.
 
 ## Removing your data
 

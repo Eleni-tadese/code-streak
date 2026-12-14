@@ -98,6 +98,11 @@ export function hasConnectionError(progress: Progress): boolean {
   return [progress.lcError, progress.cfError, progress.ghError].includes(NO_CONNECTION);
 }
 
+/** A failed check as words for the user. A request that never reached the site fails with a TypeError. */
+export function errorText(reason: unknown): string {
+  return reason instanceof TypeError ? NO_CONNECTION : String((reason as Error)?.message ?? reason);
+}
+
 /** Local calendar day as YYYY-MM-DD. */
 export function dayKey(date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -338,9 +343,7 @@ export async function refresh(): Promise<Snapshot> {
 
   // The whole Codeforces history is only needed once a day; after that, recent submissions are enough.
   const fullCodeforces = activity.cfDay !== today;
-  // A request that never reached the site fails with a TypeError ("Failed to fetch").
-  const message = (reason: unknown) =>
-    reason instanceof TypeError ? NO_CONNECTION : String((reason as Error)?.message ?? reason);
+  const message = errorText;
 
   const [lc, cf, gh] = await Promise.allSettled([
     settings.leetcode ? fetchLeetCode(settings.leetcode) : null,

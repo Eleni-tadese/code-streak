@@ -14,6 +14,7 @@ import {
   type Settings,
   type Snapshot,
 } from '@/lib/core';
+import { refreshFriends } from '@/lib/friends';
 
 const TICK = 'tick';
 const RETRY = 'retry';
@@ -49,6 +50,8 @@ export default defineBackground(() => {
     if (message?.type === 'test-alert') {
       void refreshAndBadge().then((snapshot) => alertUser(snapshot, true));
     }
+    // The dashboard asks for its friends list to be checked; `force` skips the 15 minute rest.
+    if (message?.type === 'refresh-friends') void checkFriends(Boolean(message.force));
     // Lets a page find out whether this background script is as new as the page itself.
     if (message?.type === 'build') sendResponse(__BUILD__);
   });
@@ -85,6 +88,28 @@ function refreshAndBadge(): Promise<Snapshot> {
     running = null;
   });
   return running;
+}
+
+// Friends are checked by one run at a time. A request that arrives during a run
+// (for example a friend was just added) starts one more run when it ends.
+let friendsRun: Promise<void> | null = null;
+let friendsAgain = false;
+
+function checkFriends(force: boolean): Promise<void> {
+  if (friendsRun) {
+    friendsAgain = true;
+    return friendsRun;
+  }
+  friendsRun = refreshFriends(force)
+    .catch((error) => console.warn('Could not check friends', error))
+    .finally(() => {
+      friendsRun = null;
+      if (friendsAgain) {
+        friendsAgain = false;
+        void checkFriends(false);
+      }
+    });
+  return friendsRun;
 }
 
 async function checkNow(): Promise<Snapshot> {
