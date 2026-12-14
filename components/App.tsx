@@ -19,6 +19,7 @@ import {
   type Solved,
 } from '@/lib/core';
 import { Consistency } from './Consistency';
+import { Friends } from './Friends';
 import '@fontsource/crimson-pro/latin-600.css';
 import '@fontsource/lato/latin-400.css';
 import '@fontsource/lato/latin-700.css';
@@ -146,6 +147,7 @@ export function App() {
           </section>
 
           <Consistency activity={activity} settings={settings} />
+          <Friends snapshot={snapshot} />
         </>
       )}
 

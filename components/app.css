@@ -808,3 +808,104 @@ button {
 .settings .wide {
   grid-column: 1 / -1;
 }
+
+/* Friends panel: today's numbers for the user and their friends */
+
+.friends-scroll {
+  overflow-x: auto;
+}
+
+.friends {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.friends th,
+.friends td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.friends thead th {
+  padding-top: 0;
+  border-bottom-color: var(--border-strong);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.friends .num {
+  text-align: right;
+}
+
+.friends .total {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.friends .you th {
+  font-weight: 700;
+}
+
+.friends td:last-child {
+  width: 1%;
+  padding-right: 0;
+}
+
+.friends .text-button {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.friends .text-button:hover {
+  color: var(--on-surface);
+}
+
+.friend-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+
+.friend-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.friend-form input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface);
+  background: var(--surface);
+  transition: border-color 150ms ease-out;
+}
+
+.friend-form input:hover,
+.friend-form input:focus {
+  border-color: var(--on-surface);
+  outline: none;
+}
+
+.friend-form .form-note {
+  margin: 0;
+}
+
+.form-note.error {
+  color: var(--error);
+}
