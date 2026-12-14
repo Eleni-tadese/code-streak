@@ -314,8 +314,8 @@ h2 {
 
 .week {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 2%, 8px);
   padding-top: 4px;
   text-align: center;
 }
@@ -327,9 +327,11 @@ h2 {
   gap: 4px;
 }
 
+/* Squares shrink with a narrow card instead of sticking out of it. */
 .day i {
-  width: 28px;
-  height: 28px;
+  width: 100%;
+  max-width: 28px;
+  aspect-ratio: 1;
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   background: var(--surface);

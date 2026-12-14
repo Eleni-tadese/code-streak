@@ -124,7 +124,10 @@ export function Consistency({ activity, settings }: { activity: Activity; settin
           <div className="months" aria-hidden="true">
             {weeks.map((week, i) => {
               const first = week[0]!.date;
-              const changed = i === 0 || weeks[i - 1]![0]!.date.getMonth() !== first.getMonth();
+              // A month that starts in the last two columns has no room for its name.
+              const changed =
+                i === 0 ||
+                (i < weeks.length - 2 && weeks[i - 1]![0]!.date.getMonth() !== first.getMonth());
               return (
                 <span key={i}>
                   {changed ? first.toLocaleDateString([], { month: 'short' }) : ''}
