@@ -14,7 +14,8 @@
     "chime": "node scripts/make-chime.mjs",
     "typecheck": "tsc --noEmit",
     "check:sites": "node scripts/check-sites.mjs",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/crimson-pro": "^5.3.1",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "5.1.2"
   }
 }
