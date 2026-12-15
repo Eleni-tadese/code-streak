@@ -40,9 +40,17 @@ You can add friends by their usernames to see their progress next to yours.
 
 If leaderboards are added later, they will show only this same public activity.
 
+## Backups
+
+In Settings you can save a backup file to your computer and restore it later, for
+example after reinstalling. The file holds your usernames, goals, reminder settings,
+the days you met your goal, and your friends list. It is saved only where you choose,
+and Code Streak never sends it anywhere.
+
 ## Removing your data
 
-Uninstalling the extension deletes everything it stored.
+Uninstalling the extension deletes everything it stored. A backup file you saved stays
+on your computer until you delete it.
 
 ## Changes
 

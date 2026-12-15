@@ -18,6 +18,7 @@ import {
   type Snapshot,
   type Solved,
 } from '@/lib/core';
+import { backupFileName, makeBackup, readBackup, restoreBackup } from '@/lib/backup';
 import { Consistency } from './Consistency';
 import { Friends } from './Friends';
 import '@fontsource/crimson-pro/latin-600.css';
@@ -458,6 +459,68 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
           {saved && <span className="saved">Saved</span>}
         </div>
       </form>
+      <BackupRow />
     </details>
+  );
+}
+
+/** Saves settings, goal-met days and friends to a file, and restores them from one. */
+function BackupRow() {
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
+
+  async function save() {
+    const blob = new Blob([JSON.stringify(await makeBackup(), null, 2)], {
+      type: 'application/json',
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = backupFileName();
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setStatus({ text: 'Backup saved to your downloads.' });
+  }
+
+  async function restore(file: File | undefined) {
+    if (!file) return;
+    try {
+      const days = await restoreBackup(readBackup(await file.text()));
+      setStatus({ text: `Restored, with ${days} goal-met day${days === 1 ? '' : 's'}.` });
+      send('refresh');
+      // The settings form above still shows the old values; reload to show the restored ones.
+      setTimeout(() => location.reload(), 1200);
+    } catch (error) {
+      setStatus({ text: (error as Error).message, error: true });
+    }
+  }
+
+  return (
+    <div className="backup">
+      <span className="label">Backup</span>
+      <p className="form-note">
+        Uninstalling removes your streak history. Save a backup file to keep it; it holds your
+        usernames, goals, goal-met days and friends, and stays on your computer.
+      </p>
+      <div className="form-actions">
+        <button className="btn" type="button" onClick={save}>
+          Save a backup
+        </button>
+        <label className="btn file-button">
+          Restore from a backup
+          <input
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => {
+              void restore(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        {status && (
+          <span className={status.error ? 'saved error' : 'saved'} role="status">
+            {status.text}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
