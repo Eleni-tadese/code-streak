@@ -909,3 +909,31 @@ button {
 .form-note.error {
   color: var(--error);
 }
+
+/* Last 7 days in the friends table. Ink, not green: activity is not a met goal. */
+
+.mini-week {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mini-week i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.mini-week i.on {
+  background: var(--on-surface);
+}
+
+.mini-week .mono {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+.mini-week.unknown {
+  color: var(--muted);
+}

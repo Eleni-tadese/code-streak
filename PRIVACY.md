@@ -28,9 +28,10 @@ This is the same information any visitor sees on those profile pages.
 
 You can add friends by their usernames to see their progress next to yours.
 
-- For each friend, Code Streak reads today's public activity only: accepted LeetCode
-  and Codeforces problems, and public GitHub commits. It is read the same way as your
-  own, without cookies.
+- For each friend, Code Streak reads the same public data it reads for you: recent
+  accepted LeetCode and Codeforces problems, public GitHub commits today, and the
+  LeetCode and GitHub activity calendars. From these it shows today's numbers and which
+  of the last 7 days had any activity. It is read without cookies.
 - The names and usernames you add, and today's numbers, are stored in your browser
   only. Removing a friend deletes them.
 - Friends are checked only while the dashboard is open, at most every 15 minutes.

@@ -238,15 +238,24 @@ export async function fetchLeetCode(
 }
 
 /**
- * Today's accepted problems. With `full`, downloads the whole submission
- * history and also returns distinct accepted problems per day.
+ * Today's accepted problems, and distinct accepted problems per day in the
+ * submissions read. With `full`, downloads the whole submission history and
+ * also returns that as `calendar`; otherwise reads the latest `count`.
  */
 export async function fetchCodeforces(
   handle: string,
   full: boolean,
-): Promise<{ solved: Solved[]; calendar?: Calendar }> {
+  count = 100,
+): Promise<{
+  solved: Solved[];
+  calendar?: Calendar;
+  /** Accepted problems per day in the submissions that were read. */
+  recent: Calendar;
+  /** Time of the oldest submission read, or 0 when the whole history was read. */
+  oldest: number;
+}> {
   const response = await fetch(
-    `https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}${full ? '' : '&from=1&count=100'}`,
+    `https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}${full ? '' : `&from=1&count=${count}`}`,
     { credentials: 'omit' },
   );
   const json = await response.json().catch(() => null);
@@ -275,12 +284,16 @@ export async function fetchCodeforces(
     });
   }
 
-  const result: { solved: Solved[]; calendar?: Calendar } = { solved: [...solved.values()] };
-  if (full) {
-    result.calendar = {};
-    for (const [day, ids] of perDay) result.calendar[day] = ids.size;
-  }
-  return result;
+  const recent: Calendar = {};
+  for (const [day, ids] of perDay) recent[day] = ids.size;
+  const last = json.result.at(-1);
+  const wholeHistory = full || json.result.length < count;
+  return {
+    solved: [...solved.values()],
+    calendar: full ? recent : undefined,
+    recent,
+    oldest: wholeHistory || !last ? 0 : last.creationTimeSeconds,
+  };
 }
 
 /**

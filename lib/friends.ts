@@ -3,8 +3,10 @@ import {
   dayKey,
   errorText,
   fetchCodeforces,
+  fetchGitHub,
   fetchGitHubWork,
   fetchLeetCode,
+  type Calendar,
   type SiteKey,
 } from './core';
 
@@ -24,6 +26,11 @@ export interface FriendToday {
   cf?: number;
   /** Commits today in all their public repos. */
   gh?: number;
+  /**
+   * The last 7 days, oldest first: true when any site shows activity that day.
+   * Missing when a site could not be read, rather than a week that might be wrong.
+   */
+  week?: boolean[];
   errors: Partial<Record<SiteKey, string>>;
   checkedAt: number;
 }
@@ -41,9 +48,45 @@ const FRESH_MS = 15 * 60 * 1000;
 /** Codeforces allows one request every two seconds. */
 const CODEFORCES_GAP_MS = 2100;
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** Letters, digits, dot, dash and underscore: all that the three sites allow in a username. */
 export function validUsername(value: string): boolean {
   return /^[\w.-]{1,40}$/.test(value);
+}
+
+/** The last 7 days as YYYY-MM-DD, oldest first, ending today. */
+export function lastWeek(now = new Date()): string[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(now);
+    date.setDate(date.getDate() - (6 - i));
+    return dayKey(date);
+  });
+}
+
+/** For each of the last 7 days, whether any of the calendars shows activity. */
+export function activeWeek(calendars: Calendar[], now = new Date()): boolean[] {
+  return lastWeek(now).map((day) => calendars.some((calendar) => (calendar[day] ?? 0) > 0));
+}
+
+/**
+ * Today's Codeforces problems and enough history to cover the last 7 days.
+ * Very busy accounts need a second, larger request; if even that is not enough,
+ * this fails instead of showing a week with days missing.
+ */
+async function codeforcesWeek(handle: string) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 6);
+  const since = Math.floor(start.getTime() / 1000);
+
+  let result = await fetchCodeforces(handle, false, 100);
+  if (result.oldest >= since) {
+    await pause(CODEFORCES_GAP_MS);
+    result = await fetchCodeforces(handle, false, 1000);
+    if (result.oldest >= since) throw new Error('too many submissions this week to read them all');
+  }
+  return result;
 }
 
 export async function loadFriends(): Promise<{ friends: Friend[]; today: FriendsToday }> {
@@ -60,28 +103,50 @@ export async function saveFriends(friends: Friend[]): Promise<void> {
 }
 
 async function checkFriend(friend: Friend): Promise<FriendToday> {
-  const [lc, cf, gh] = await Promise.allSettled([
+  const [lc, cf, ghWork, ghCalendar] = await Promise.allSettled([
     friend.leetcode ? fetchLeetCode(friend.leetcode) : null,
-    friend.codeforces ? fetchCodeforces(friend.codeforces, false) : null,
+    friend.codeforces ? codeforcesWeek(friend.codeforces) : null,
     friend.github ? fetchGitHubWork(friend.github, '') : null,
+    friend.github ? fetchGitHub(friend.github) : null,
   ]);
 
   const today: FriendToday = { errors: {}, checkedAt: Date.now() };
-  if (lc.status === 'rejected') today.errors.lc = errorText(lc.reason);
-  else if (lc.value) today.lc = lc.value.solved.length;
+  const calendars: Calendar[] = [];
+  let weekKnown = true;
 
-  if (cf.status === 'rejected') today.errors.cf = errorText(cf.reason);
-  else if (cf.value) today.cf = cf.value.solved.length;
+  if (lc.status === 'rejected') {
+    today.errors.lc = errorText(lc.reason);
+    weekKnown = false;
+  } else if (lc.value) {
+    today.lc = lc.value.solved.length;
+    calendars.push(lc.value.calendar);
+  }
 
-  if (gh.status === 'rejected') today.errors.gh = errorText(gh.reason);
-  else if (gh.value) today.gh = gh.value.reduce((sum, repo) => sum + repo.count, 0);
+  if (cf.status === 'rejected') {
+    today.errors.cf = errorText(cf.reason);
+    weekKnown = false;
+  } else if (cf.value) {
+    today.cf = cf.value.solved.length;
+    calendars.push(cf.value.recent);
+  }
 
+  if (ghWork.status === 'rejected') today.errors.gh = errorText(ghWork.reason);
+  else if (ghWork.value) today.gh = ghWork.value.reduce((sum, repo) => sum + repo.count, 0);
+
+  if (ghCalendar.status === 'rejected') {
+    today.errors.gh ??= errorText(ghCalendar.reason);
+    weekKnown = false;
+  } else if (ghCalendar.value) {
+    calendars.push(ghCalendar.value);
+  }
+
+  if (weekKnown) today.week = activeWeek(calendars);
   return today;
 }
 
 /**
- * Asks the sites what each friend did today, one friend at a time, and stores
- * each answer as it arrives. Friends checked recently are skipped unless `force` is set.
+ * Asks the sites what each friend did, one friend at a time, and stores each
+ * answer as it arrives. Friends checked recently are skipped unless `force` is set.
  */
 export async function refreshFriends(force: boolean): Promise<void> {
   const { friends, today } = await loadFriends();
@@ -99,9 +164,7 @@ export async function refreshFriends(force: boolean): Promise<void> {
     const failed = row && Object.keys(row.errors).length > 0;
     if (!force && row && !failed && Date.now() - row.checkedAt < FRESH_MS) continue;
 
-    if (friend.codeforces && askedCodeforces) {
-      await new Promise((resolve) => setTimeout(resolve, CODEFORCES_GAP_MS));
-    }
+    if (friend.codeforces && askedCodeforces) await pause(CODEFORCES_GAP_MS);
     rows[friend.id] = await checkFriend(friend);
     askedCodeforces ||= Boolean(friend.codeforces);
     await browser.storage.local.set({ friendsToday: { day: today.day, rows } });

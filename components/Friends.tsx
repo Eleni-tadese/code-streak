@@ -3,6 +3,8 @@ import { browser } from 'wxt/browser';
 import { SITE_KEYS, SITE_NAMES, counts, type SiteKey, type Snapshot } from '@/lib/core';
 import {
   MAX_FRIENDS,
+  activeWeek,
+  lastWeek,
   loadFriends,
   saveFriends,
   validUsername,
@@ -30,6 +32,30 @@ interface Row {
   /** One cell per site: a number, or a mark with an explanation. */
   cells: Record<SiteKey, { text: string; title?: string; value: number }>;
   total: number;
+  /** The last 7 days with any activity, oldest first; missing while unknown. */
+  week?: boolean[];
+}
+
+/** Seven small squares, filled for each day with activity on any site. */
+function WeekStrip({ week }: { week?: boolean[] }) {
+  if (!week) {
+    return (
+      <span className="mini-week unknown" title="Not known until every site can be read">
+        ?
+      </span>
+    );
+  }
+  const days = lastWeek();
+  const active = week.filter(Boolean).length;
+  return (
+    <span className="mini-week" title={`Active on ${active} of the last 7 days`}>
+      {week.map((on, i) => {
+        const name = new Date(`${days[i]}T12:00`).toLocaleDateString([], { weekday: 'long' });
+        return <i key={i} className={on ? 'on' : undefined} title={`${name}: ${on ? 'active' : 'no activity'}`} />;
+      })}
+      <span className="mono">{active}/7</span>
+    </span>
+  );
 }
 
 function friendRow(friend: Friend, today: FriendToday | undefined): Row {
@@ -43,7 +69,7 @@ function friendRow(friend: Friend, today: FriendToday | undefined): Row {
     } else cells[key] = { text: String(today[key] ?? 0), value: today[key] ?? 0 };
   }
   const total = SITE_KEYS.reduce((sum, key) => sum + cells[key].value, 0);
-  return { id: friend.id, name: friend.name, you: false, cells, total };
+  return { id: friend.id, name: friend.name, you: false, cells, total, week: today?.week };
 }
 
 /**
@@ -81,6 +107,7 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
       gh: { text: snapshot.settings.github ? String(mine.gh) : '–', value: mine.gh },
     },
     total: mine.lc + mine.cf + mine.gh,
+    week: activeWeek([snapshot.activity.lc, snapshot.activity.cf, snapshot.activity.gh]),
   };
   const rows = [you, ...friends.map((friend) => friendRow(friend, today.rows[friend.id]))].sort(
     (a, b) => b.total - a.total,
@@ -158,6 +185,7 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
                 <th scope="col" className="num">
                   Total
                 </th>
+                <th scope="col">Last 7 days</th>
                 <th />
               </tr>
             </thead>
@@ -171,6 +199,9 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
                     </td>
                   ))}
                   <td className="num total">{row.total}</td>
+                  <td>
+                    <WeekStrip week={row.week} />
+                  </td>
                   <td className="num">
                     {!row.you && (
                       <button
