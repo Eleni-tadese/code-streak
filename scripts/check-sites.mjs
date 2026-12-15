@@ -69,7 +69,9 @@ await check('GitHub calendar', async () => {
 });
 
 await check('GitHub commits today', async () => {
-  const today = new Date().toISOString().slice(0, 10);
+  // The local day, as the extension uses. toISOString() would give the UTC day, which differs near midnight.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const response = await fetch(
     `https://github.com/${encodeURIComponent(github)}?tab=overview&from=${today}&to=${today}`,
     { headers: { 'X-Requested-With': 'XMLHttpRequest' } },

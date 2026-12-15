@@ -87,8 +87,17 @@ export function App() {
       {stale && (
         <p className="banner" role="alert">
           Code Streak was updated, but the browser is still running the old background part, so
-          reminders and new data will not work yet. Open <b>chrome://extensions</b> and click the
-          reload icon on Code Streak, then open this page again.
+          reminders and new data will not work yet.{' '}
+          {import.meta.env.FIREFOX ? (
+            <>
+              Open <b>about:debugging#/runtime/this-firefox</b> and click Reload on Code Streak,
+            </>
+          ) : (
+            <>
+              Open <b>chrome://extensions</b> and click the reload icon on Code Streak,
+            </>
+          )}{' '}
+          then open this page again.
         </p>
       )}
       <header className="head">
