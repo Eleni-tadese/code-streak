@@ -27,6 +27,11 @@ say the work was done.
 - **Dashboard.** Site cards, the goal streak, the last seven days, and a
   12-month consistency map with a tab for each site.
 - **Toolbar popup.** One glance shows what is left today.
+- **Friends, with no server.** Add friends by username to see their day next to
+  mine: today's problems and commits on each site, and which of the last 7 days
+  had any activity. The list stays in the browser.
+- **Backup.** Settings, goal-met days and friends can be saved to a file and
+  restored, so reinstalling never loses a streak.
 
 <img src="docs/popup.png" alt="The toolbar popup showing what is left today" width="320">
 
@@ -37,6 +42,7 @@ Code Streak needs only usernames.
 - No passwords, no tokens, no login.
 - Every request is sent without cookies, so the sites see a signed-out visitor.
 - No server, no analytics. Everything is stored in the browser.
+- Friends are read from the same public pages, and are not told or sent anything.
 - Host access to the three sites only. No content scripts, no browsing history.
 
 The full rules are in [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
@@ -58,6 +64,17 @@ live data:
 ```
 npm run check:sites -- <leetcode-username> <codeforces-handle> <github-username>
 ```
+
+## Tests
+
+```
+npm test
+```
+
+The tests use [Vitest](https://vitest.dev) and cover the GitHub page readers,
+the daily goal and streak rules, what happens when a site cannot be reached,
+the friends week, and backup files, including hand-edited ones. Browser storage
+is replaced by an in-memory fake, so the tests run in Node without a browser.
 
 ## Run it yourself
 
@@ -90,14 +107,17 @@ React and the three fonts, which ship inside the extension.
 ```
 lib/core.ts                Data, goal and streak logic, site requests
 lib/parse.ts               Readers for GitHub's public pages
+lib/friends.ts             Friends and their public activity
+lib/backup.ts              Backup files: save, check and restore
+lib/*.test.ts              Tests
 entrypoints/background.ts  Scheduled checks, badge and reminders
-components/                Dashboard, consistency map and popup
+components/                Dashboard, consistency map, friends and popup
 scripts/                   Site check, icon and chime generators
 ```
 
 ## Roadmap
 
+- Publish on the Microsoft Edge Add-ons store.
 - Confirm the Firefox build in a real browser.
-- Friends by username, with no server.
 - A small backend and a phone app, so reminders reach me away from the PC.
 - Leaderboards.
