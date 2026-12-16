@@ -52,7 +52,28 @@ and Code Streak never sends it anywhere.
 Uninstalling the extension deletes everything it stored. A backup file you saved stays
 on your computer until you delete it.
 
+## Server (being built, not live)
+
+A small Code Streak server is being built so reminders can reach a phone away from the
+computer. It is not online yet, and the extension does not use it. Today it runs only
+on the developer's own computer for testing. This section says what it will hold, so
+the rules are clear before any of it goes live.
+
+If you choose to use it, the server will store only:
+
+- an account id, from signing in with GitHub (no password of its own, and no access
+  to your repositories),
+- your three usernames and daily goals,
+- your reminder times,
+- an address for sending push notifications to your phone,
+- the days you met your goal, so your streak is the same on every device.
+
+It will read the same public activity the extension reads, with no tokens of yours,
+and send nothing to the sites except your usernames. It will not use analytics or
+advertising, and you will be able to delete your account and everything stored about
+you in one step. This page will be updated again before the server goes live.
+
 ## Changes
 
-If a server or accounts are ever added, this page will be updated first, and the rules
-in `SECURITY.md` apply.
+If anything about what is read or stored changes, this page is updated first, and the
+rules in `SECURITY.md` apply.

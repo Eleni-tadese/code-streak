@@ -2,5 +2,7 @@
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
     "jsx": "react-jsx"
-  }
+  },
+  // The server has its own TypeScript setup in server/tsconfig.json.
+  "exclude": ["node_modules", ".output", "server"]
 }

@@ -1,0 +1,8 @@
+{
+  // Runs on Cloudflare Workers. `npm run dev` starts it locally at http://localhost:8787,
+  // with no Cloudflare account needed.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "code-streak-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-24"
+}
