@@ -6,7 +6,9 @@
   "description": "Code Streak server: checks daily goals on a schedule and sends reminders to the phone app.",
   "scripts": {
     "dev": "wrangler dev",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node ../node_modules/vitest/vitest.mjs run",
+    "db:migrate": "wrangler d1 migrations apply code-streak --local"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261128.1",

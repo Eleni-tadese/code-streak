@@ -63,7 +63,7 @@ If you choose to use it, the server will store only:
 
 - an account id, from signing in with GitHub (no password of its own, and no access
   to your repositories),
-- your three usernames and daily goals,
+- your three usernames and daily goals, including any GitHub repos you leave out,
 - your reminder times,
 - an address for sending push notifications to your phone,
 - the days you met your goal, so your streak is the same on every device.

@@ -4,5 +4,15 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "code-streak-server",
   "main": "src/index.ts",
-  "compatibility_date": "2026-11-24"
+  "compatibility_date": "2026-11-24",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "code-streak",
+      // Placeholder for local use. The real id is filled in when the database is
+      // created on Cloudflare, at deploy time.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

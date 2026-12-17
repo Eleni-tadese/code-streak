@@ -1,7 +1,19 @@
 /**
- * Code Streak server. For now it only says that it is running; the database,
- * scheduled checks, sign-in and push reminders are added in later steps.
+ * Code Streak server. So far: a health check and a local users table.
+ * Sign-in, scheduled checks and push reminders are added in later steps.
  */
+import {
+  createUser,
+  deleteUser,
+  getUser,
+  listUsers,
+  readUserInput,
+  updateUser,
+} from './users';
+
+export interface Env {
+  DB: D1Database;
+}
 
 const VERSION = '0.1.0';
 
@@ -18,14 +30,71 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-export default {
-  async fetch(request: Request): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+/**
+ * True only when the server runs on this computer (`npm run dev`).
+ * Until sign-in exists, the users endpoints answer only locally, so a deployed
+ * server can never be used to read or change anyone's data.
+ */
+export function isLocal(url: URL): boolean {
+  return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+}
 
-    if (pathname === '/' || pathname === '/health') {
-      return json({ service: 'code-streak-server', version: VERSION, ok: true });
+async function readJson(request: Request): Promise<unknown> {
+  if (!request.headers.get('Content-Type')?.includes('application/json')) return undefined;
+  if (Number(request.headers.get('Content-Length') ?? 0) > 10_000) return undefined;
+  return request.json().catch(() => undefined);
+}
+
+export async function handle(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const method = request.method;
+
+  if (pathname === '/' || pathname === '/health') {
+    if (method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+    return json({ service: 'code-streak-server', version: VERSION, ok: true });
+  }
+
+  if (pathname === '/users' || pathname.startsWith('/users/')) {
+    if (!isLocal(url)) return json({ error: 'Not available yet' }, 403);
+    const id = pathname.split('/')[2];
+
+    if (!id) {
+      if (method === 'GET') return json(await listUsers(env.DB));
+      if (method === 'POST') {
+        const result = readUserInput(await readJson(request));
+        if ('problems' in result) return json({ error: 'Invalid user', problems: result.problems }, 400);
+        return json(await createUser(env.DB, result.input), 201);
+      }
+      return json({ error: 'Method not allowed' }, 405);
     }
-    return json({ error: 'Not found' }, 404);
+
+    if (method === 'GET') {
+      const user = await getUser(env.DB, id);
+      return user ? json(user) : json({ error: 'Not found' }, 404);
+    }
+    if (method === 'PUT') {
+      const result = readUserInput(await readJson(request));
+      if ('problems' in result) return json({ error: 'Invalid user', problems: result.problems }, 400);
+      const user = await updateUser(env.DB, id, result.input);
+      return user ? json(user) : json({ error: 'Not found' }, 404);
+    }
+    if (method === 'DELETE') {
+      return (await deleteUser(env.DB, id)) ? json({ deleted: id }) : json({ error: 'Not found' }, 404);
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  }
+
+  return json({ error: 'Not found' }, 404);
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await handle(request, env);
+    } catch (error) {
+      console.error(error);
+      return json({ error: 'Something went wrong' }, 500);
+    }
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;
