@@ -24,6 +24,13 @@ This is the same information any visitor sees on those profile pages.
 - It is sent nowhere except the three sites above, to fetch your own public activity.
 - There is no Code Streak server, no analytics, and no advertising.
 
+## Streak protection
+
+To keep your streak fair, Code Streak also stores in your browser: how many streak
+freezes you have, the weekdays you chose as rest days, your best streak, and which
+past days were kept alive by a freeze, a rest day or a repair. It reads nothing new
+for this; it works from the same activity as before.
+
 ## Friends
 
 You can add friends by their usernames to see their progress next to yours.
@@ -44,7 +51,8 @@ If leaderboards are added later, they will show only this same public activity.
 
 In Settings you can save a backup file to your computer and restore it later, for
 example after reinstalling. The file holds your usernames, goals, reminder settings,
-the days you met your goal, and your friends list. It is saved only where you choose,
+the days you met your goal, your streak protection (freezes, rest days, kept days),
+and your friends list. It is saved only where you choose,
 and Code Streak never sends it anywhere.
 
 ## Removing your data
