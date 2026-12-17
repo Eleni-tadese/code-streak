@@ -9,14 +9,20 @@ export interface User {
   ghGoal: number;
   /** Repos left out of the GitHub goal, comma separated. */
   ghExclude: string;
+  /** For example "Africa/Addis_Ababa"; "today" starts at midnight there. */
+  timeZone: string;
+  /** When the scheduled check last looked at this user, or '' if never. */
+  checkedAt: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export type UserInput = Pick<
   User,
-  'leetcode' | 'codeforces' | 'github' | 'lcGoal' | 'cfGoal' | 'ghGoal' | 'ghExclude'
+  'leetcode' | 'codeforces' | 'github' | 'lcGoal' | 'cfGoal' | 'ghGoal' | 'ghExclude' | 'timeZone'
 >;
+
+import { validTimeZone } from './time';
 
 /** Letters, digits, dot, dash and underscore: all the three sites allow. Same rule as the extension. */
 export function validUsername(value: string): boolean {
@@ -64,7 +70,15 @@ export function readUserInput(body: unknown): { input: UserInput } | { problems:
     cfGoal: goal('cfGoal', 1),
     ghGoal: goal('ghGoal', 1),
     ghExclude: '',
+    timeZone: 'UTC',
   };
+
+  const zone = body.timeZone ?? 'UTC';
+  if (typeof zone !== 'string' || !validTimeZone(zone)) {
+    problems.push('timeZone must be a time zone name, for example Africa/Addis_Ababa');
+  } else {
+    input.timeZone = zone;
+  }
 
   const exclude = body.ghExclude ?? '';
   if (typeof exclude !== 'string' || exclude.length > 500) {
@@ -92,6 +106,8 @@ interface UserRow {
   cf_goal: number;
   gh_goal: number;
   gh_exclude: string;
+  time_zone: string;
+  checked_at: string;
   created_at: string;
   updated_at: string;
 }
@@ -106,6 +122,8 @@ function fromRow(row: UserRow): User {
     cfGoal: row.cf_goal,
     ghGoal: row.gh_goal,
     ghExclude: row.gh_exclude,
+    timeZone: row.time_zone,
+    checkedAt: row.checked_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -127,10 +145,10 @@ export async function createUser(db: D1Database, input: UserInput): Promise<User
   const id = crypto.randomUUID();
   await db
     .prepare(
-      `INSERT INTO users (id, leetcode, codeforces, github, lc_goal, cf_goal, gh_goal, gh_exclude)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, leetcode, codeforces, github, lc_goal, cf_goal, gh_goal, gh_exclude, time_zone)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude)
+    .bind(id, input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, input.timeZone)
     .run();
   return (await getUser(db, id))!;
 }
@@ -139,16 +157,29 @@ export async function updateUser(db: D1Database, id: string, input: UserInput): 
   const { meta } = await db
     .prepare(
       `UPDATE users SET leetcode = ?, codeforces = ?, github = ?, lc_goal = ?, cf_goal = ?,
-         gh_goal = ?, gh_exclude = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         gh_goal = ?, gh_exclude = ?, time_zone = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?`,
     )
-    .bind(input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, id)
+    .bind(input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, input.timeZone, id)
     .run();
   return meta.changes ? getUser(db, id) : null;
 }
 
 /** Deletes a person and everything stored about them, in one step. */
 export async function deleteUser(db: D1Database, id: string): Promise<boolean> {
-  const { meta } = await db.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
-  return meta.changes > 0;
+  // Progress is removed explicitly too, not only through the table link, so deletion never depends on it.
+  const [, users] = await db.batch([
+    db.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(id),
+  ]);
+  return (users?.meta.changes ?? 0) > 0;
+}
+
+/** Users not checked since `before`, oldest check first. Never-checked users come first. */
+export async function listDueUsers(db: D1Database, limit: number, before: string): Promise<User[]> {
+  const { results } = await db
+    .prepare('SELECT * FROM users WHERE checked_at < ? ORDER BY checked_at LIMIT ?')
+    .bind(before, limit)
+    .all<UserRow>();
+  return results.map(fromRow);
 }

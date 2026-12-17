@@ -8,7 +8,8 @@
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
     "test": "node ../node_modules/vitest/vitest.mjs run",
-    "db:migrate": "wrangler d1 migrations apply code-streak --local"
+    "db:migrate": "wrangler d1 migrations apply code-streak --local",
+    "dev:cron": "wrangler dev --test-scheduled"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261128.1",

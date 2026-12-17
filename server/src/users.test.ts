@@ -12,6 +12,7 @@ describe('readUserInput', () => {
       cfGoal: 2,
       ghGoal: 1,
       ghExclude: ' A2SV_Solved_Questions ,, notes ',
+      timeZone: 'Africa/Addis_Ababa',
     });
     expect(result).toEqual({
       input: {
@@ -22,23 +23,27 @@ describe('readUserInput', () => {
         cfGoal: 2,
         ghGoal: 1,
         ghExclude: 'A2SV_Solved_Questions, notes',
+        timeZone: 'Africa/Addis_Ababa',
       },
     });
   });
 
   it('fills in default goals and empty usernames', () => {
     const result = readUserInput({ github: 'me' });
-    expect(result).toMatchObject({ input: { leetcode: '', lcGoal: 2, cfGoal: 1, ghGoal: 1 } });
+    expect(result).toMatchObject({
+      input: { leetcode: '', lcGoal: 2, cfGoal: 1, ghGoal: 1, timeZone: 'UTC' },
+    });
   });
 
   it('lists every problem instead of guessing', () => {
-    const result = readUserInput({ leetcode: 'a b', cfGoal: 0, ghGoal: 2.5, github: 7 });
+    const result = readUserInput({ leetcode: 'a b', cfGoal: 0, ghGoal: 2.5, github: 7, timeZone: 'Mars/Base' });
     expect(result).toEqual({
       problems: [
         'leetcode can only have letters, digits, dots, dashes and underscores',
         'github must be text',
         'cfGoal must be a whole number from 1 to 20',
         'ghGoal must be a whole number from 1 to 20',
+        'timeZone must be a time zone name, for example Africa/Addis_Ababa',
       ],
     });
   });

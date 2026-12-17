@@ -13,7 +13,7 @@ Rules for anyone changing Code Streak, including the future server and phone app
 
 ## When a server is added
 
-1. **Store the minimum:** an account id, the three usernames, goals, reminder times, and a push-notification address. Nothing else.
+1. **Store the minimum:** an account id, the three usernames, goals (including left-out repos), a time zone, reminder times, a push-notification address, and per-day counts with whether the goal was met. No problem titles or repository names. Nothing else.
 2. **No passwords of our own.** Sign in with an emailed link or a provider (Google, GitHub sign-in with no repository scope).
 3. **The server reads the same public data** the extension does. It needs no user tokens.
 4. **If a GitHub token is ever needed** (for private contributions): fine-grained, read-only, the user creates and can revoke it, stored encrypted, never sent to the browser or logged.

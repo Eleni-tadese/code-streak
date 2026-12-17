@@ -64,9 +64,12 @@ If you choose to use it, the server will store only:
 - an account id, from signing in with GitHub (no password of its own, and no access
   to your repositories),
 - your three usernames and daily goals, including any GitHub repos you leave out,
+- your time zone, so "today" starts at your midnight, not the server's,
 - your reminder times,
 - an address for sending push notifications to your phone,
-- the days you met your goal, so your streak is the same on every device.
+- for each day, how many problems and commits it counted on each site, and whether
+  you met your goal, so your streak is the same on every device. Problem titles and
+  repository names are not stored.
 
 It will read the same public activity the extension reads, with no tokens of yours,
 and send nothing to the sites except your usernames. It will not use analytics or

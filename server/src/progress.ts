@@ -1,0 +1,128 @@
+/**
+ * The scheduled check: for each user, asks the three sites what happened today
+ * and stores the counts. Runs on a timer and can be started by hand locally.
+ */
+import { codeforcesToday, errorText, gitHubToday, leetCodeToday } from './sites';
+import { dayIn } from './time';
+import type { User } from './users';
+
+export type Site = 'lc' | 'cf' | 'gh';
+
+export interface DayProgress {
+  day: string;
+  lc: number;
+  cf: number;
+  gh: number;
+  done: boolean;
+  /** Why a site could not be checked; its count is then the last one known. */
+  errors: Partial<Record<Site, string>>;
+  checkedAt: string;
+}
+
+interface ProgressRow {
+  day: string;
+  lc: number;
+  cf: number;
+  gh: number;
+  done: number;
+  errors: string;
+  checked_at: string;
+}
+
+/** How many users one scheduled run checks. The free plan allows 50 outgoing requests per run. */
+export const USERS_PER_RUN = 8;
+
+/** Codeforces allows one request every two seconds. */
+const CODEFORCES_GAP_MS = 2100;
+
+/** A user is not checked again sooner than this. */
+const REST_MS = 10 * 60 * 1000;
+
+/** True when every site with a username has reached its goal. */
+export function goalMet(user: User, counts: Pick<DayProgress, Site>): boolean {
+  const sites: [string, number, number][] = [
+    [user.leetcode, counts.lc, user.lcGoal],
+    [user.codeforces, counts.cf, user.cfGoal],
+    [user.github, counts.gh, user.ghGoal],
+  ];
+  const used = sites.filter(([name]) => name);
+  return used.length > 0 && used.every(([, count, goal]) => count >= goal);
+}
+
+function fromRow(row: ProgressRow): DayProgress {
+  return {
+    day: row.day,
+    lc: row.lc,
+    cf: row.cf,
+    gh: row.gh,
+    done: row.done === 1,
+    errors: JSON.parse(row.errors) as DayProgress['errors'],
+    checkedAt: row.checked_at,
+  };
+}
+
+export async function getProgress(db: D1Database, userId: string, day: string): Promise<DayProgress | null> {
+  const row = await db
+    .prepare('SELECT day, lc, cf, gh, done, errors, checked_at FROM progress WHERE user_id = ? AND day = ?')
+    .bind(userId, day)
+    .first<ProgressRow>();
+  return row ? fromRow(row) : null;
+}
+
+/** Checks one user now and stores today's counts. A site that fails keeps its last known count. */
+export async function checkUser(db: D1Database, user: User): Promise<DayProgress> {
+  const day = dayIn(user.timeZone);
+  const before = await getProgress(db, user.id, day);
+
+  const [lc, cf, gh] = await Promise.allSettled([
+    user.leetcode ? leetCodeToday(user.leetcode, user.timeZone) : 0,
+    user.codeforces ? codeforcesToday(user.codeforces, user.timeZone) : 0,
+    user.github ? gitHubToday(user.github, user.ghExclude, user.timeZone) : 0,
+  ]);
+
+  const errors: DayProgress['errors'] = {};
+  const pick = (site: Site, result: PromiseSettledResult<number>): number => {
+    if (result.status === 'fulfilled') return result.value;
+    errors[site] = errorText(result.reason);
+    return before?.[site] ?? 0;
+  };
+  const counts = { lc: pick('lc', lc), cf: pick('cf', cf), gh: pick('gh', gh) };
+  const progress: DayProgress = {
+    day,
+    ...counts,
+    done: goalMet(user, counts),
+    errors,
+    checkedAt: new Date().toISOString(),
+  };
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO progress (user_id, day, lc, cf, gh, done, errors, checked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, day) DO UPDATE SET
+           lc = excluded.lc, cf = excluded.cf, gh = excluded.gh, done = excluded.done,
+           errors = excluded.errors, checked_at = excluded.checked_at`,
+      )
+      .bind(user.id, day, progress.lc, progress.cf, progress.gh, progress.done ? 1 : 0, JSON.stringify(errors), progress.checkedAt),
+    db.prepare('UPDATE users SET checked_at = ? WHERE id = ?').bind(progress.checkedAt, user.id),
+  ]);
+  return progress;
+}
+
+/**
+ * One scheduled run: checks the users who were checked longest ago, a few at a
+ * time, waiting between them so Codeforces is never asked too often.
+ */
+export async function checkDueUsers(db: D1Database, listDue: (limit: number, before: string) => Promise<User[]>): Promise<number> {
+  const due = await listDue(USERS_PER_RUN, new Date(Date.now() - REST_MS).toISOString());
+  for (const [i, user] of due.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, CODEFORCES_GAP_MS));
+    try {
+      await checkUser(db, user);
+    } catch (error) {
+      console.error(`Could not check user ${user.id}`, error);
+    }
+  }
+  return due.length;
+}

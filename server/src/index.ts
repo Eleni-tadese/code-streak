@@ -1,11 +1,14 @@
 /**
- * Code Streak server. So far: a health check and a local users table.
- * Sign-in, scheduled checks and push reminders are added in later steps.
+ * Code Streak server. So far: a health check, a local users table, and a
+ * scheduled check of each user's daily goal. Sign-in and push reminders come later.
  */
+import { checkDueUsers, checkUser, getProgress } from './progress';
+import { dayIn } from './time';
 import {
   createUser,
   deleteUser,
   getUser,
+  listDueUsers,
   listUsers,
   readUserInput,
   updateUser,
@@ -57,7 +60,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
   if (pathname === '/users' || pathname.startsWith('/users/')) {
     if (!isLocal(url)) return json({ error: 'Not available yet' }, 403);
-    const id = pathname.split('/')[2];
+    const [, , id, action] = pathname.split('/');
+
+    // /users/<id>/today: what was stored today. /users/<id>/check: check the sites now.
+    if (id && action) {
+      const user = await getUser(env.DB, id);
+      if (!user) return json({ error: 'Not found' }, 404);
+      if (action === 'today' && method === 'GET') {
+        const day = dayIn(user.timeZone);
+        return json((await getProgress(env.DB, id, day)) ?? { day, checked: false });
+      }
+      if (action === 'check' && method === 'POST') return json(await checkUser(env.DB, user));
+      return json({ error: 'Not found' }, 404);
+    }
 
     if (!id) {
       if (method === 'GET') return json(await listUsers(env.DB));
@@ -96,5 +111,14 @@ export default {
       console.error(error);
       return json({ error: 'Something went wrong' }, 500);
     }
+  },
+
+  // Runs on the timer set in wrangler.jsonc.
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      checkDueUsers(env.DB, (limit, before) => listDueUsers(env.DB, limit, before)).then((count) =>
+        console.log(`Checked ${count} user(s)`),
+      ),
+    );
   },
 } satisfies ExportedHandler<Env>;
