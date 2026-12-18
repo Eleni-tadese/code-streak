@@ -21,6 +21,10 @@ Rules for anyone changing Code Streak, including the future server and phone app
 6. **HTTPS only**, rate limits on every endpoint, and input validation on usernames (letters, digits, `-`, `_`).
 7. **Deletion works.** A user can delete their account and all stored data in one step.
 8. **Friends and leaderboards show public activity only**, and a user can leave a group or hide from the global board.
+9. **Before sign-in exists, the server is closed to the internet.** Its user endpoints answer only on
+   the computer itself, plus one development door for the phone app: a local Wi-Fi address, a random
+   token of at least 24 characters from the git-ignored `server/.dev.vars`, and only reading or
+   re-checking one user's day. The token is never set on a deployed server.
 
 ## Third-party tools around it
 
