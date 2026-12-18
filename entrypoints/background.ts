@@ -5,6 +5,7 @@ import {
   dayKey,
   goals,
   hasConnectionError,
+  isConfigured,
   isDone,
   loadSnapshot,
   refresh,
@@ -13,6 +14,8 @@ import {
   type Snapshot,
 } from '@/lib/core';
 import { refreshFriends } from '@/lib/friends';
+import { recapDue, recapEnd, type Recap } from '@/lib/recap';
+import { buildAndStoreRecap } from '@/lib/recap-build';
 import { MOOD_COLOR, todayMessage, todayView, type Mood } from '@/lib/view';
 
 const TICK = 'tick';
@@ -63,6 +66,8 @@ export default defineBackground(() => {
     }
     // The dashboard asks for its friends list to be checked; `force` skips the 15 minute rest.
     if (message?.type === 'refresh-friends') void checkFriends(Boolean(message.force));
+    // The recap page asks for the latest week to be built (again).
+    if (message?.type === 'build-recap') void loadSnapshot().then((snapshot) => makeRecap(snapshot, false));
     // Lets a page find out whether this background script is as new as the page itself.
     if (message?.type === 'build') sendResponse(__BUILD__);
   });
@@ -74,7 +79,7 @@ export default defineBackground(() => {
     if (changes.settings && before !== after) void schedule();
   });
 
-  browser.notifications.onClicked.addListener(() => void openWelcome());
+  browser.notifications.onClicked.addListener((id) => void (id === 'recap' ? openRecap() : openWelcome()));
 });
 
 async function schedule(): Promise<void> {
@@ -89,6 +94,40 @@ function goalOpen(snapshot: Snapshot): boolean {
 
 async function openWelcome(): Promise<void> {
   await browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
+}
+
+async function openRecap(): Promise<void> {
+  await browser.tabs.create({ url: browser.runtime.getURL('/recap.html') });
+}
+
+// The recap reads several pages from the sites, so only one is built at a time.
+let recapRun: Promise<void> | null = null;
+
+/**
+ * Builds the recap of the week that just ended, once, and announces it. With
+ * `announce` off (the recap page asked), it is rebuilt without a notification.
+ */
+function makeRecap(snapshot: Snapshot, announce: boolean): Promise<void> {
+  recapRun ??= (async () => {
+    const now = new Date();
+    const end = recapEnd(dayKey(now), now.getHours(), snapshot.settings.recapDay);
+    const { recap } = await browser.storage.local.get('recap');
+    if (announce && ((recap as Recap | undefined)?.end === end || !recapDue(dayKey(now), end))) return;
+    await browser.storage.local.set({ recapBuilding: true });
+    try {
+      const built = await buildAndStoreRecap(snapshot, end);
+      if (announce) {
+        await notify('recap', 'Your week is ready', `${built.daysMet} of 7 days on goal, ${built.problems.length} problems solved. Open your recap.`);
+      }
+    } finally {
+      await browser.storage.local.remove('recapBuilding');
+    }
+  })()
+    .catch((error) => console.warn('Could not build the recap', error))
+    .finally(() => {
+      recapRun = null;
+    });
+  return recapRun;
 }
 
 // Several pages can ask for a check at the same moment. They all share one run,
@@ -146,6 +185,7 @@ async function checkNow(): Promise<Snapshot> {
 
   await retryIfOffline(snapshot);
   if (done) await celebrateOnce(snapshot);
+  if (isConfigured(snapshot.settings)) void makeRecap(snapshot, true);
   return snapshot;
 }
 

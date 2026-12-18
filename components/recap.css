@@ -1,0 +1,326 @@
+/* The weekly recap: one large card at a time, in the same paper style as the dashboard. */
+.recap {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 40px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.recap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.recap-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-steps li {
+  flex: 1;
+}
+
+.recap-steps button {
+  display: block;
+  width: 100%;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  background: var(--border);
+  cursor: pointer;
+}
+
+.recap-steps button.seen {
+  background: var(--on-surface);
+}
+
+.recap-card {
+  --accent: var(--on-surface);
+  min-height: 420px;
+  padding: 32px 32px 28px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 6px solid var(--accent);
+}
+
+.recap-card.accent-amber { --accent: var(--amber); }
+.recap-card.accent-blue { --accent: var(--blue); }
+.recap-card.accent-green { --accent: var(--green); }
+
+.recap-label {
+  margin: 0 0 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.recap-card h1 {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.recap-big {
+  margin: 8px 0;
+  font-family: var(--serif);
+  font-size: 88px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.recap-big small {
+  font-size: 28px;
+  color: var(--muted);
+}
+
+.recap-line {
+  margin: 8px 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--muted);
+}
+
+.recap-line strong {
+  color: var(--on-surface);
+}
+
+.recap-line a,
+.recap-list a {
+  color: var(--on-surface);
+  text-underline-offset: 3px;
+}
+
+.recap-stamp {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 4px 12px;
+  border: 2px solid var(--success-ink);
+  color: var(--success-ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Seven squares, like the dashboard week. */
+.recap-week {
+  display: flex;
+  gap: 8px;
+  margin: 24px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.recap-week span {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.recap-week .met span {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.recap-week .kept span {
+  border: 2px solid var(--green);
+}
+
+.recap-week .kept.rest span {
+  border-color: var(--border-strong);
+  border-style: dashed;
+}
+
+.recap-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 24px 0 0;
+}
+
+.recap-split div {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.recap-split dt {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.recap-split dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+}
+
+.recap-split strong {
+  font-family: var(--serif);
+  font-size: 36px;
+  font-weight: 600;
+}
+
+.level {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.level.easy { color: var(--success-ink); }
+.level.medium { color: #a86500; }
+.level.hard { color: var(--error); }
+
+.recap-list {
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.recap-list a {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.recap-list .meta {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.recap-list.picks li {
+  position: relative;
+  padding-right: 110px;
+}
+
+.recap-list.picks .text-button {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  font-size: 12px;
+}
+
+.recap-list.scroll {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.recap-bars {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-bars li {
+  display: grid;
+  grid-template-columns: 150px 1fr 28px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.recap-bars .name {
+  font-size: 14px;
+}
+
+.recap-bars em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--success-ink);
+}
+
+.recap-bars .bar {
+  height: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.recap-bars .bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.recap-bars .n {
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+}
+
+.recap-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.recap-nav .btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 150px;
+}
+
+.recap-nav .btn[disabled] {
+  visibility: hidden;
+}
+
+.recap-count {
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.recap-errors {
+  margin: 0;
+  font-size: 13px;
+  color: var(--error);
+}
+
+@media (max-width: 480px) {
+  .recap-card { padding: 24px 20px; }
+  .recap-big { font-size: 64px; }
+  .recap-week span { width: 34px; height: 34px; }
+  .recap-bars li { grid-template-columns: 110px 1fr 24px; }
+}
