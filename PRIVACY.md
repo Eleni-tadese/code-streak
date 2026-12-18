@@ -31,6 +31,23 @@ freezes you have, the weekdays you chose as rest days, your best streak, and whi
 past days were kept alive by a freeze, a rest day or a repair. It reads nothing new
 for this; it works from the same activity as before.
 
+## Weekly recap
+
+Once a week, on the day you choose (Sunday or Friday), Code Streak looks back on your
+week and suggests problems for the next one. For this it reads more public data, still
+with no login and without cookies:
+
+- LeetCode: the topics and difficulty of the problems you solved this week, the
+  "similar problems" LeetCode lists for them, how many problems you have solved in each
+  topic, and the daily challenge.
+- Codeforces: the topics and ratings of your accepted problems (already part of your
+  submission history), and the public problem list for one or two topics, to find
+  problems you have not solved yet.
+
+It stores in your browser only: the titles and links of the problems you solved in the
+last 14 days, the latest recap, and the suggestions you marked as already solved.
+Older days are deleted. The recap is built on your device and sent nowhere.
+
 ## Friends
 
 You can add friends by their usernames to see their progress next to yours.

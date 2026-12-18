@@ -7,6 +7,7 @@ import {
 } from './parse';
 
 import { isTone, type Tone } from './messages';
+import { isRecapDay, type RecapDay } from './recap';
 import {
   addDays,
   currentStreak,
@@ -55,6 +56,8 @@ export interface Settings {
   tone: Tone;
   /** Weekdays with no goal (0 Sunday to 6 Saturday); they never break the streak. */
   restDays: number[];
+  /** The day the weekly recap opens: Sunday (0) or Friday (5). */
+  recapDay: RecapDay;
 }
 
 export interface Solved {
@@ -113,7 +116,24 @@ export const DEFAULT_SETTINGS: Settings = {
   window: true,
   tone: 'direct',
   restDays: [],
+  recapDay: 0,
 };
+
+/** Problems solved on each of the last days, for the weekly recap. */
+export type Journal = Record<string, { lc: Solved[]; cf: Solved[] }>;
+
+/** How many days of solved problems are kept for the recap. */
+export const JOURNAL_DAYS = 14;
+
+/** Adds today's solved problems to the journal and forgets days older than JOURNAL_DAYS. */
+export function addToJournal(journal: Journal, progress: Progress): Journal {
+  const oldest = addDays(progress.day, -(JOURNAL_DAYS - 1));
+  const kept: Journal = {};
+  for (const [day, entry] of Object.entries(journal)) if (day >= oldest && day < progress.day) kept[day] = entry;
+  const strip = ({ id, title, url, time }: Solved): Solved => ({ id, title, url, time });
+  kept[progress.day] = { lc: progress.lc.map(strip), cf: progress.cf.map(strip) };
+  return kept;
+}
 
 /** Shown when a site could not be reached at all, for example just after the PC wakes up. */
 export const NO_CONNECTION = 'no connection to the site. Check your internet or VPN';
@@ -365,6 +385,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as Partial<Settings>) };
   if (!isTone(settings.tone)) settings.tone = DEFAULT_SETTINGS.tone;
   if (!Array.isArray(settings.restDays)) settings.restDays = [];
+  if (!isRecapDay(settings.recapDay)) settings.recapDay = DEFAULT_SETTINGS.recapDay;
   const saved = stored.progress as Progress | undefined;
   return {
     settings,
@@ -460,6 +481,10 @@ export async function refresh(): Promise<Snapshot> {
   }
   book = earn(book, currentStreak(today, history, book.kept));
 
-  await browser.storage.local.set({ progress, history, activity, streakBook: book });
+  // Keep the problems solved today for the weekly recap (titles stay on this device).
+  const { journal } = await browser.storage.local.get('journal');
+  const updated = addToJournal((journal as Journal | undefined) ?? {}, progress);
+
+  await browser.storage.local.set({ progress, history, activity, streakBook: book, journal: updated });
   return { settings, progress, history, activity, book };
 }
