@@ -14,6 +14,9 @@ const user: User = {
   ghExclude: '',
   timeZone: 'UTC',
   checkedAt: '',
+  reminderTimes: [],
+  pushToken: '',
+  lastReminder: '',
   createdAt: '',
   updatedAt: '',
 };

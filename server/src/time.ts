@@ -39,6 +39,12 @@ export function hourIn(timeZone: string, at = new Date()): number {
   return parts(timeZone, at).hour ?? 0;
 }
 
+/** The clock in that time zone, as "HH:MM". */
+export function clockIn(timeZone: string, at = new Date()): string {
+  const p = parts(timeZone, at);
+  return `${String(p.hour ?? 0).padStart(2, '0')}:${String(p.minute ?? 0).padStart(2, '0')}`;
+}
+
 /** How far that time zone is ahead of UTC at that moment, in milliseconds. */
 function offsetMs(timeZone: string, at: Date): number {
   const p = parts(timeZone, at);

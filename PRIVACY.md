@@ -88,12 +88,17 @@ the rules are clear before any of it goes live.
 
 If you choose to use it, the server will store only:
 
-- an account id, from signing in with GitHub (no password of its own, and no access
-  to your repositories),
+- an account id: the number GitHub gives your account when you sign in with GitHub.
+  Sign-in asks GitHub for no permissions at all, so Code Streak cannot see your
+  repositories, email or anything private, and it has no password of its own,
+- a sign-in session for each phone you sign in on, stored only as a one-way hash so
+  it cannot be read back. It ends after 90 days, or straight away when you sign out,
 - your three usernames and daily goals, including any GitHub repos you leave out,
 - your time zone, so "today" starts at your midnight, not the server's,
-- your reminder times,
-- an address for sending push notifications to your phone,
+- your reminder times, and when the last reminder was sent, so you get each one once,
+- an address for sending push notifications to your phone. Notifications go through
+  Expo's push service (which passes them to Google or Apple) and contain only the
+  reminder text, such as "2 LeetCode and 1 Codeforces left",
 - for each day, how many problems and commits it counted on each site, and whether
   you met your goal, so your streak is the same on every device. Problem titles and
   repository names are not stored.

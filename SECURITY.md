@@ -14,7 +14,10 @@ Rules for anyone changing Code Streak, including the future server and phone app
 ## When a server is added
 
 1. **Store the minimum:** an account id, the three usernames, goals (including left-out repos), a time zone, reminder times, a push-notification address, and per-day counts with whether the goal was met. No problem titles or repository names. Nothing else.
-2. **No passwords of our own.** Sign in with an emailed link or a provider (Google, GitHub sign-in with no repository scope).
+2. **No passwords of our own.** Sign in with GitHub, asking for no scope at all (public profile id only).
+   The sign-in `state` is random, single-use and expires in 10 minutes; the app address it returns to
+   must be on an allow-list. Sessions are random 32-byte tokens stored only as SHA-256 hashes, end
+   after 90 days, and are deleted on sign-out and with the account.
 3. **The server reads the same public data** the extension does. It needs no user tokens.
 4. **If a GitHub token is ever needed** (for private contributions): fine-grained, read-only, the user creates and can revoke it, stored encrypted, never sent to the browser or logged.
 5. **Secrets stay out of the repository.** Use environment variables; keep `.env` in `.gitignore`.

@@ -13,8 +13,33 @@ export interface User {
   timeZone: string;
   /** When the scheduled check last looked at this user, or '' if never. */
   checkedAt: string;
+  /** Reminder times, "HH:MM" in the user's time zone. */
+  reminderTimes: string[];
+  /** The phone's Expo push address, or ''. */
+  pushToken: string;
+  /** The last reminder sent, "YYYY-MM-DD HH:MM", or ''. */
+  lastReminder: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** At most this many reminders a day. */
+export const MAX_REMINDERS = 6;
+
+/** Checks a list of reminder times: up to six "HH:MM" values, returned sorted without repeats. */
+export function readReminderTimes(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > MAX_REMINDERS) return null;
+  const times: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item)) return null;
+    times.push(item);
+  }
+  return [...new Set(times)].sort();
+}
+
+/** An Expo push address, as expo-notifications gives it. */
+export function validPushToken(value: unknown): value is string {
+  return typeof value === 'string' && /^Expo(nent)?PushToken\[[\w-]{10,100}\]$/.test(value);
 }
 
 export type UserInput = Pick<
@@ -108,6 +133,9 @@ interface UserRow {
   gh_exclude: string;
   time_zone: string;
   checked_at: string;
+  reminder_times: string;
+  push_token: string;
+  last_reminder: string;
   created_at: string;
   updated_at: string;
 }
@@ -124,6 +152,9 @@ function fromRow(row: UserRow): User {
     ghExclude: row.gh_exclude,
     timeZone: row.time_zone,
     checkedAt: row.checked_at,
+    reminderTimes: readReminderTimes(JSON.parse(row.reminder_times || '[]')) ?? [],
+    pushToken: row.push_token ?? '',
+    lastReminder: row.last_reminder ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -168,8 +199,9 @@ export async function updateUser(db: D1Database, id: string, input: UserInput): 
 /** Deletes a person and everything stored about them, in one step. */
 export async function deleteUser(db: D1Database, id: string): Promise<boolean> {
   // Progress is removed explicitly too, not only through the table link, so deletion never depends on it.
-  const [, users] = await db.batch([
+  const [, , users] = await db.batch([
     db.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ]);
   return (users?.meta.changes ?? 0) > 0;
@@ -178,8 +210,30 @@ export async function deleteUser(db: D1Database, id: string): Promise<boolean> {
 /** Users not checked since `before`, oldest check first. Never-checked users come first. */
 export async function listDueUsers(db: D1Database, limit: number, before: string): Promise<User[]> {
   const { results } = await db
-    .prepare('SELECT * FROM users WHERE checked_at < ? ORDER BY checked_at LIMIT ?')
+    .prepare(
+      `SELECT * FROM users WHERE checked_at < ? AND (leetcode <> '' OR codeforces <> '' OR github <> '')
+       ORDER BY checked_at LIMIT ?`,
+    )
     .bind(before, limit)
     .all<UserRow>();
+  return results.map(fromRow);
+}
+
+export async function setReminderTimes(db: D1Database, id: string, times: string[]): Promise<void> {
+  await db.prepare('UPDATE users SET reminder_times = ? WHERE id = ?').bind(JSON.stringify(times), id).run();
+}
+
+/** Saves the phone's push address; '' turns push reminders off. */
+export async function setPushToken(db: D1Database, id: string, token: string): Promise<void> {
+  await db.prepare('UPDATE users SET push_token = ? WHERE id = ?').bind(token, id).run();
+}
+
+export async function setLastReminder(db: D1Database, id: string, slot: string): Promise<void> {
+  await db.prepare('UPDATE users SET last_reminder = ? WHERE id = ?').bind(slot, id).run();
+}
+
+/** Users with a phone to remind. */
+export async function listPushUsers(db: D1Database): Promise<User[]> {
+  const { results } = await db.prepare("SELECT * FROM users WHERE push_token <> '' ORDER BY id").all<UserRow>();
   return results.map(fromRow);
 }
