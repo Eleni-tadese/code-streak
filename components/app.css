@@ -969,3 +969,137 @@ button {
 .saved.error {
   color: var(--error);
 }
+
+/* The colour of the day: green done, amber open, red at risk, grey resting or coming back. */
+
+[data-mood] {
+  --mood: var(--on-surface);
+  --mood-ink: var(--on-surface);
+}
+
+[data-mood='green'] {
+  --mood: var(--green);
+  --mood-ink: var(--success-ink);
+}
+
+[data-mood='amber'] {
+  --mood: var(--amber);
+}
+
+[data-mood='red'] {
+  --mood: var(--error);
+  --mood-ink: var(--error);
+}
+
+[data-mood='grey'] {
+  --mood: #8a8680;
+  --mood-ink: var(--muted);
+}
+
+.mood-band {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 6px;
+  background: var(--mood);
+  transition: background 300ms ease-out;
+}
+
+[data-mood='ink'] .mood-band {
+  display: none;
+}
+
+.app .stamp {
+  border-color: var(--mood);
+  color: var(--mood-ink);
+  background: color-mix(in srgb, var(--mood) 10%, var(--card));
+}
+
+/* Best streak and freezes on the streak card */
+
+.streak-facts {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+
+.streak-facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.streak-facts dt {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.streak-facts dd {
+  margin: 0;
+}
+
+.freezes {
+  display: flex;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.freezes i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.freezes i.on {
+  border-color: var(--on-surface);
+  background: var(--on-surface);
+}
+
+/* Days kept alive without the goal met */
+
+.day.kept.freeze i {
+  border: 2px solid var(--green);
+  background: var(--card);
+}
+
+.day.kept.rest i {
+  border: 2px dotted var(--border-strong);
+  background: var(--card);
+}
+
+.day.kept.repair i {
+  border: 2px solid var(--on-surface);
+  background: var(--green);
+}
+
+/* Tone and rest-day choices in Settings */
+
+.settings fieldset.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings fieldset.choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.settings fieldset.choice .check {
+  grid-column: auto;
+}
+
+.rest-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}

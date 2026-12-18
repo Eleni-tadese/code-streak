@@ -8,10 +8,8 @@ import {
   excludedRepos,
   goals,
   isConfigured,
-  isDone,
   loadSnapshot,
   saveSettings,
-  streak,
   type RepoWork,
   type Settings,
   type SiteKey,
@@ -19,6 +17,9 @@ import {
   type Solved,
 } from '@/lib/core';
 import { backupFileName, makeBackup, readBackup, restoreBackup } from '@/lib/backup';
+import { TONES } from '@/lib/messages';
+import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/streak';
+import { todayMessage, todayView, type TodayView } from '@/lib/view';
 import { Consistency } from './Consistency';
 import { Friends } from './Friends';
 import '@fontsource/crimson-pro/latin-600.css';
@@ -27,22 +28,16 @@ import '@fontsource/lato/latin-700.css';
 import '@fontsource/source-code-pro/latin-400.css';
 import './app.css';
 
-const ENCOURAGEMENTS = [
-  'Small steps every day beat big steps some days.',
-  'You do not need to feel ready. You only need to start.',
-  'Every problem you solve today makes tomorrow easier.',
-  'Skill is built quietly, one accepted submission at a time.',
-  'Consistency is the talent. Keep showing up.',
-  'The hard part is opening the problem. Open it.',
-  'Future you is counting on the work you do today.',
-];
+/** A short label beside the headline, for days that are not ordinary. */
+const STAMPS: Partial<Record<DayState, string>> = {
+  done: 'Done today',
+  repair: 'Repair today',
+  rest: 'Rest day',
+  comeback: 'Comeback day',
+  urgent: 'Ends at midnight',
+};
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function clock(time: number | Date): string {
   return new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -75,16 +70,21 @@ export function App() {
   }, []);
 
   if (!snapshot) return null;
-  const { settings, progress, history, activity } = snapshot;
+  const { settings, progress, activity } = snapshot;
   const configured = isConfigured(settings);
   const goal = goals(settings);
-  const done = isDone(progress, settings);
   const now = new Date();
-  const message = ENCOURAGEMENTS[now.getDate() % ENCOURAGEMENTS.length];
+  const view = todayView(snapshot, now);
+  // The same wording all day on this page; reminders rotate through the others.
+  const headline = configured
+    ? todayMessage(snapshot, view, now.getDate(), now)
+    : { title: 'Set your daily goal.', body: 'Add your usernames below to start your streak.' };
+  const stamp = STAMPS[view.state];
   const date = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
-    <main className="app">
+    <main className="app" data-mood={view.mood}>
+      <div className="mood-band" aria-hidden="true" />
       {stale && (
         <p className="banner" role="alert">
           Code Streak was updated, but the browser is still running the old background part, so
@@ -107,10 +107,10 @@ export function App() {
           <span className="label">Code Streak · {date}</span>
         </span>
         <div className="title-row">
-          <h1>{done ? 'You showed up today.' : `${greeting()}. Keep building.`}</h1>
-          {done && <span className="stamp">Done today</span>}
+          <h1>{headline.title}</h1>
+          {stamp && <span className="stamp">{stamp}</span>}
         </div>
-        <p className="lede">{message}</p>
+        <p className="lede">{headline.body}</p>
       </header>
 
       {configured && (
@@ -149,11 +149,7 @@ export function App() {
                 <RepoList repos={progress.ghRepos} settings={settings} />
               </SiteCard>
             )}
-            <StreakCard
-              history={history}
-              done={done}
-              left={describeLeft(progress, settings)}
-            />
+            <StreakCard snapshot={snapshot} view={view} />
           </section>
 
           <Consistency activity={activity} settings={settings} />
@@ -283,33 +279,66 @@ function RepoList({ repos, settings }: { repos: RepoWork[]; settings: Settings }
   );
 }
 
-function StreakCard(props: { history: Record<string, boolean>; done: boolean; left: string }) {
-  const { history, done, left } = props;
-  const days = streak(history);
+function StreakCard({ snapshot, view }: { snapshot: Snapshot; view: TodayView }) {
+  const { settings, progress, history, book } = snapshot;
+  const days = view.streak;
   const today = new Date().toLocaleDateString([], { weekday: 'long' });
+  const left = describeLeft(progress, settings);
+
+  const notes: Record<DayState, string> = {
+    done: `${today} is locked in. Rest well and come back tomorrow.`,
+    open: `Still open: ${left}. Finish them to lock in ${today}.`,
+    urgent: `Still open: ${left}. The streak resets at midnight.`,
+    start: `Do ${left} today and this becomes day one.`,
+    repair: `You missed yesterday. Do ${view.repairLeft} more today and your streak comes back.`,
+    comeback: 'Welcome back. One problem or commit on any site counts today.',
+    rest: `${today} is a rest day. Your streak is safe.`,
+    setup: '',
+  };
 
   return (
-    <article className={done ? 'card streak met' : 'card streak'}>
+    <article className={view.state === 'done' ? 'card streak met' : 'card streak'}>
       <div className="card-body">
         <header className="streak-head">
           <span className="label">Goal streak</span>
           <h2>
-            {days} day{days === 1 ? '' : 's'} in a row
+            {view.state === 'repair'
+              ? `${view.atStake} day${view.atStake === 1 ? '' : 's'} at stake`
+              : `${days} day${days === 1 ? '' : 's'} in a row`}
           </h2>
         </header>
-        <p className="note">
-          {done
-            ? `${today} is locked in. Rest well and come back tomorrow.`
-            : `Still open: ${left}. Finish them to lock in ${today}.`}
-        </p>
+        <p className="note">{notes[view.state]}</p>
+        <dl className="streak-facts">
+          <div>
+            <dt>Best</dt>
+            <dd className="mono">{view.best}</dd>
+          </div>
+          <div title={`A freeze covers one missed day. You earn one for every ${FREEZE_EVERY} days in a row, up to ${MAX_FREEZES}.`}>
+            <dt>Freezes</dt>
+            <dd className="freezes" aria-label={`${view.freezes} of ${MAX_FREEZES}`}>
+              {Array.from({ length: MAX_FREEZES }, (_, i) => (
+                <i key={i} className={i < view.freezes ? 'on' : undefined} />
+              ))}
+            </dd>
+          </div>
+        </dl>
       </div>
-      <Week history={history} />
+      <Week history={history} kept={book.kept} />
     </article>
   );
 }
 
-/** The last seven days, oldest first, with a filled square for each day the goal was met. */
-function Week({ history }: { history: Record<string, boolean> }) {
+const KEPT_LABEL: Record<Keep, string> = {
+  freeze: 'Kept by a freeze',
+  rest: 'Rest day',
+  repair: 'Repaired',
+};
+
+/**
+ * The last seven days, oldest first: filled for each day the goal was met,
+ * outlined in a different way for days a freeze, rest or repair kept alive.
+ */
+function Week({ history, kept }: { history: Record<string, boolean>; kept: Record<string, Keep> }) {
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date();
     date.setDate(date.getDate() - (6 - i));
@@ -320,10 +349,19 @@ function Week({ history }: { history: Record<string, boolean> }) {
     <div className="week" aria-label="Last 7 days">
       {days.map((date, i) => {
         const met = Boolean(history[dayKey(date)]);
+        const why = kept[dayKey(date)];
         const isToday = i === 6;
-        const classes = ['day', met && 'met', isToday && 'today'].filter(Boolean).join(' ');
+        const classes = ['day', met && 'met', !met && why && `kept ${why}`, isToday && 'today']
+          .filter(Boolean)
+          .join(' ');
         const name = date.toLocaleDateString([], { weekday: 'long' });
-        const status = met ? 'Goal met' : isToday ? 'In progress' : 'Goal not met';
+        const status = met
+          ? 'Goal met'
+          : why
+            ? KEPT_LABEL[why]
+            : isToday
+              ? 'In progress'
+              : 'Goal not met';
         return (
           <div key={i} className={classes}>
             <i title={`${name}${isToday ? ' (Today)' : ''}: ${status}`} />
@@ -445,6 +483,44 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
           />
           Play a sound with each reminder
         </label>
+        <fieldset className="wide choice">
+          <legend className="label">How reminders speak to you</legend>
+          {TONES.map((tone) => (
+            <label key={tone.value} className="check">
+              <input
+                type="radio"
+                name="tone"
+                value={tone.value}
+                checked={draft.tone === tone.value}
+                onChange={() => change({ tone: tone.value })}
+              />
+              <span>
+                <b>{tone.label}</b> <span className="hint">“{tone.example}”</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="wide choice">
+          <legend className="label">Rest days: no goal, and the streak stays safe</legend>
+          <div className="rest-days">
+            {WEEKDAYS.map((name, day) => (
+              <label key={name} className="check">
+                <input
+                  type="checkbox"
+                  checked={draft.restDays.includes(day)}
+                  onChange={(e) =>
+                    change({
+                      restDays: e.target.checked
+                        ? [...draft.restDays, day].sort()
+                        : draft.restDays.filter((d) => d !== day),
+                    })
+                  }
+                />
+                {name.slice(0, 3)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <p className="form-note">
           Code Streak reads only your public profiles, using these usernames. It never asks for a
           password, and everything it stores stays in this browser.

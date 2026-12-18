@@ -96,3 +96,18 @@ body:has(.popup) {
 .popup-links .text-button:hover {
   color: var(--on-surface);
 }
+
+/* The colour of the day, as a band along the top edge of the popup. */
+.popup[data-mood] {
+  border-top: 6px solid var(--mood);
+}
+
+.popup[data-mood='ink'] {
+  border-top-color: transparent;
+}
+
+.streak-line {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}

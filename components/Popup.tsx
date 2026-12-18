@@ -8,10 +8,10 @@ import {
   isConfigured,
   isDone,
   loadSnapshot,
-  streak,
   type SiteKey,
   type Snapshot,
 } from '@/lib/core';
+import { todayMessage, todayView } from '@/lib/view';
 import '@fontsource/crimson-pro/latin-600.css';
 import '@fontsource/lato/latin-400.css';
 import '@fontsource/lato/latin-700.css';
@@ -39,7 +39,7 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
   }, []);
 
   if (!snapshot) return null;
-  const { settings, progress, history } = snapshot;
+  const { settings, progress } = snapshot;
 
   if (!isConfigured(settings)) {
     return (
@@ -77,20 +77,32 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
 
   const done = isDone(progress, settings);
   const left = rows.reduce((sum, row) => sum + Math.max(row.goal - row.count, 0), 0);
-  const next = rows.find((row) => row.count < row.goal);
-  const days = streak(history);
+  const next = done ? undefined : rows.find((row) => row.count < row.goal);
+  const now = new Date();
+  const view = todayView(snapshot, now);
+  const words = todayMessage(snapshot, view, now.getDate(), now);
+  const days = view.streak;
   const dayCount = `${days} day${days === 1 ? '' : 's'}`;
 
+  const headings: Record<string, string> = {
+    done: 'Done for today',
+    rest: 'Rest day',
+    comeback: 'Just 1 problem today',
+    repair: 'Repair your streak',
+    urgent: `${left} left before midnight`,
+  };
+
   return (
-    <main className="popup">
+    <main className="popup" data-mood={view.mood}>
       <span className="label">{reminder ? 'Code Streak · Reminder' : 'Code Streak'}</span>
-      <h1>{done ? 'Done for today' : `${left} left today`}</h1>
+      <h1>{headings[view.state] ?? `${left} left today`}</h1>
       <p className="sub">
-        {done
-          ? `Streak: ${dayCount}. See you tomorrow.`
-          : days > 0
-            ? `Streak: ${dayCount}. Keep it alive.`
-            : 'Finish today to start your streak.'}
+        {words.body}
+      </p>
+      <p className="streak-line mono">
+        {view.state === 'repair' ? `${view.atStake} days at stake` : `Streak ${dayCount}`} · best{' '}
+        {view.best}
+        {view.freezes > 0 ? ` · ${view.freezes} freeze${view.freezes === 1 ? '' : 's'}` : ''}
       </p>
 
       <div className="rows">
