@@ -34,6 +34,11 @@ export function dayIn(timeZone: string, at = new Date()): string {
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
+/** The hour (0–23) in that time zone. */
+export function hourIn(timeZone: string, at = new Date()): number {
+  return parts(timeZone, at).hour ?? 0;
+}
+
 /** How far that time zone is ahead of UTC at that moment, in milliseconds. */
 function offsetMs(timeZone: string, at: Date): number {
   const p = parts(timeZone, at);

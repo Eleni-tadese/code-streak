@@ -69,6 +69,18 @@ export async function getProgress(db: D1Database, userId: string, day: string): 
   return row ? fromRow(row) : null;
 }
 
+/** How many past days are read to work out a streak. */
+export const HISTORY_DAYS = 400;
+
+/** The stored days of one user from `since` on, oldest first. */
+export async function listProgress(db: D1Database, userId: string, since: string): Promise<DayProgress[]> {
+  const { results } = await db
+    .prepare('SELECT day, lc, cf, gh, done, errors, checked_at FROM progress WHERE user_id = ? AND day >= ? ORDER BY day')
+    .bind(userId, since)
+    .all<ProgressRow>();
+  return results.map(fromRow);
+}
+
 /** Checks one user now and stores today's counts. A site that fails keeps its last known count. */
 export async function checkUser(db: D1Database, user: User): Promise<DayProgress> {
   const day = dayIn(user.timeZone);

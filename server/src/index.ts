@@ -2,7 +2,9 @@
  * Code Streak server. So far: a health check, a local users table, and a
  * scheduled check of each user's daily goal. Sign-in and push reminders come later.
  */
-import { checkDueUsers, checkUser, getProgress } from './progress';
+import { HISTORY_DAYS, checkDueUsers, checkUser, getProgress, listProgress } from './progress';
+import { todayView } from './today';
+import { addDays } from '../../lib/streak';
 import { dayIn } from './time';
 import {
   createUser,
@@ -62,13 +64,18 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (!isLocal(url)) return json({ error: 'Not available yet' }, 403);
     const [, , id, action] = pathname.split('/');
 
-    // /users/<id>/today: what was stored today. /users/<id>/check: check the sites now.
+    // /users/<id>/today: what was stored today. /users/<id>/view: today's state, streak and message.
+    // /users/<id>/check: check the sites now.
     if (id && action) {
       const user = await getUser(env.DB, id);
       if (!user) return json({ error: 'Not found' }, 404);
       if (action === 'today' && method === 'GET') {
         const day = dayIn(user.timeZone);
         return json((await getProgress(env.DB, id, day)) ?? { day, checked: false });
+      }
+      if (action === 'view' && method === 'GET') {
+        const days = await listProgress(env.DB, id, addDays(dayIn(user.timeZone), -HISTORY_DAYS));
+        return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
       }
       if (action === 'check' && method === 'POST') return json(await checkUser(env.DB, user));
       return json({ error: 'Not found' }, 404);
