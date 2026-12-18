@@ -27,7 +27,7 @@ export type DayState =
   | 'done' // goal met today
   | 'rest' // a rest day: no goal, no reminders
   | 'repair' // yesterday was missed, but double today brings the streak back
-  | 'comeback' // back after a break: one problem is enough today
+  | 'comeback' // back after a break: same goal, welcoming words
   | 'start' // no streak yet: today can be day one
   | 'urgent' // the goal is open and the day is nearly over
   | 'open'; // the goal is open

@@ -1,7 +1,6 @@
 import { browser } from 'wxt/browser';
 import { DEFAULT_SETTINGS, clampMinutes, dayKey, type Settings } from './core';
 import { MAX_FRIENDS, validUsername, type Friend } from './friends';
-import { isTone } from './messages';
 import { isRecapDay } from './recap';
 import { MAX_FREEZES, emptyBook, type Keep, type StreakBook } from './streak';
 
@@ -77,7 +76,6 @@ export function readBackup(text: string): Omit<Backup, 'savedAt'> {
     remindMinutes: clampMinutes(Number(s.remindMinutes)),
     sound: flag(s.sound, DEFAULT_SETTINGS.sound),
     window: flag(s.window, DEFAULT_SETTINGS.window),
-    tone: isTone(s.tone) ? s.tone : DEFAULT_SETTINGS.tone,
     recapDay: isRecapDay(s.recapDay) ? s.recapDay : DEFAULT_SETTINGS.recapDay,
     restDays: Array.isArray(s.restDays)
       ? [...new Set(s.restDays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort()

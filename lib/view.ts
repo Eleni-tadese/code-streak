@@ -24,7 +24,7 @@ export const MOOD: Record<DayState, Mood> = {
   start: 'amber',
   urgent: 'red',
   repair: 'red',
-  comeback: 'grey',
+  comeback: 'amber',
   rest: 'grey',
   setup: 'ink',
 };
@@ -91,7 +91,10 @@ export function todayView(snapshot: Snapshot, now = new Date()): TodayView {
   };
 }
 
-/** Today's message in the chosen tone. `variant` rotates the wording between reminders. */
-export function todayMessage(snapshot: Snapshot, view: TodayView, variant: number, now = new Date()): Message {
-  return message(situation(view.state, now.getHours(), view.streak), snapshot.settings.tone, view.values, variant);
+/**
+ * Today's message. `variant` rotates the wording between reminders; the day of the
+ * month is added so each day starts with different words.
+ */
+export function todayMessage(_snapshot: Snapshot, view: TodayView, variant: number, now = new Date()): Message {
+  return message(situation(view.state, now.getHours(), view.streak), view.values, variant + now.getDate());
 }

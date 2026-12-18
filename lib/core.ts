@@ -6,7 +6,6 @@ import {
   type RepoWork,
 } from './parse';
 
-import { isTone, type Tone } from './messages';
 import { isRecapDay, type RecapDay } from './recap';
 import {
   addDays,
@@ -52,8 +51,6 @@ export interface Settings {
   sound: boolean;
   /** Also open a small reminder window in front of the browser. */
   window: boolean;
-  /** How reminders and the dashboard speak. */
-  tone: Tone;
   /** Weekdays with no goal (0 Sunday to 6 Saturday); they never break the streak. */
   restDays: number[];
   /** The day the weekly recap opens: Sunday (0) or Friday (5). */
@@ -79,8 +76,6 @@ export interface Progress {
   cfError?: string;
   ghError?: string;
   checkedAt: number;
-  /** A comeback day after a break: one problem on any site is enough. */
-  comeback?: boolean;
 }
 
 /** About a year of daily activity on each site, for the consistency map. */
@@ -114,7 +109,6 @@ export const DEFAULT_SETTINGS: Settings = {
   remindMinutes: 30,
   sound: true,
   window: true,
-  tone: 'direct',
   restDays: [],
   recapDay: 0,
 };
@@ -208,7 +202,6 @@ export function remaining(progress: Progress, settings: Settings): Record<SiteKe
 
 /** What is still open, as words: "2 LeetCode, 1 Codeforces and 1 GitHub". */
 export function describeLeft(progress: Progress, settings: Settings): string {
-  if (progress.comeback) return isDone(progress, settings) ? '' : '1 problem on any site';
   const left = remaining(progress, settings);
   const parts = SITE_KEYS.filter((key) => left[key] > 0).map(
     (key) => `${left[key]} ${SITE_NAMES[key]}`,
@@ -218,12 +211,6 @@ export function describeLeft(progress: Progress, settings: Settings): string {
 }
 
 export function isDone(progress: Progress, settings: Settings): boolean {
-  // On a comeback day, one problem or commit on any site is enough.
-  if (progress.comeback) {
-    const goal = goals(settings);
-    const count = counts(progress);
-    return isConfigured(settings) && SITE_KEYS.some((key) => goal[key] > 0 && count[key] > 0);
-  }
   const left = remaining(progress, settings);
   return isConfigured(settings) && SITE_KEYS.every((key) => left[key] === 0);
 }
@@ -383,7 +370,6 @@ export async function loadSnapshot(): Promise<Snapshot> {
     'streakBook',
   ]);
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as Partial<Settings>) };
-  if (!isTone(settings.tone)) settings.tone = DEFAULT_SETTINGS.tone;
   if (!Array.isArray(settings.restDays)) settings.restDays = [];
   if (!isRecapDay(settings.recapDay)) settings.recapDay = DEFAULT_SETTINGS.recapDay;
   const saved = stored.progress as Progress | undefined;
@@ -468,9 +454,10 @@ export async function refresh(): Promise<Snapshot> {
     activity.gh = {};
   }
 
-  // Settle past days (rest days, freezes), then decide whether today is a comeback day.
+  // Settle past days (rest days, freezes), then decide whether today is a comeback day
+  // (only the words change on a comeback day; the goal stays the same).
   let book = plan(settle(stored, history, settings.restDays, today), history, today);
-  progress.comeback = book.comeback;
+  delete (progress as { comeback?: boolean }).comeback;
 
   if (isDone(progress, settings)) history[progress.day] = true;
   else delete history[progress.day];

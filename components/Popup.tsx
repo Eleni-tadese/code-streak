@@ -87,7 +87,7 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
   const headings: Record<string, string> = {
     done: 'Done for today',
     rest: 'Rest day',
-    comeback: 'Just 1 problem today',
+    comeback: 'Welcome back',
     repair: 'Repair your streak',
     urgent: `${left} left before midnight`,
   };

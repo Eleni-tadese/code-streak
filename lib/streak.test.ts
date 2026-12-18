@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { message, situation } from './messages';
+import { message, situation, wordings } from './messages';
 import {
   addDays,
   currentStreak,
@@ -187,24 +187,30 @@ describe('messages', () => {
   const values = { streak: 12, best: 20, left: '1 LeetCode', repairLeft: '2 LeetCode' };
 
   it('fills in the numbers', () => {
-    expect(message('urgent', 'direct', values, 0)).toEqual({
+    expect(message('urgent', values, 0)).toEqual({
       title: 'Midnight resets 12 days',
       body: '1 LeetCode left. Your streak ends tonight if you stop here.',
     });
-    expect(message('done', 'gentle', { ...values, streak: 1 }, 1).body).toBe(
+    expect(message('done', { ...values, streak: 1 }, 4).body).toBe(
       'That is 1 day in a row. Tomorrow builds on today.',
     );
   });
 
-  it('gives every situation a message in every tone', () => {
+  it('mixes every voice into each situation and fills every wording', () => {
     const situations = ['morning', 'afternoon', 'evening', 'urgent', 'done', 'milestone', 'repair', 'comeback', 'start', 'rest'] as const;
     for (const where of situations) {
-      for (const tone of ['gentle', 'direct', 'tough'] as const) {
-        const { title, body } = message(where, tone, values, 7);
+      const all = wordings(where);
+      expect(all.length).toBeGreaterThanOrEqual(3);
+      for (let i = 0; i < all.length; i++) {
+        const { title, body } = message(where, values, i);
         expect(title).not.toMatch(/[{}]/);
         expect(body).not.toMatch(/[{}]/);
       }
     }
+  });
+
+  it('changes the words from one reminder to the next', () => {
+    expect(message('evening', values, 0)).not.toEqual(message('evening', values, 1));
   });
 
   it('picks the situation from the state and the hour', () => {

@@ -176,7 +176,6 @@ async function checkNow(): Promise<Snapshot> {
   // Firefox builds use the older 'browserAction' name for the toolbar button.
   const action = browser.action ?? browser.browserAction;
   let badge = total ? `${total - open}/${total}` : '';
-  if (view.state === 'comeback') badge = done ? '1/1' : '0/1';
   if (view.state === 'rest') badge = 'rest';
   if (view.state === 'repair') badge = '!';
   await action.setBadgeText({ text: badge });
@@ -185,6 +184,7 @@ async function checkNow(): Promise<Snapshot> {
 
   await retryIfOffline(snapshot);
   if (done) await celebrateOnce(snapshot);
+  else await forgetCelebration();
   if (isConfigured(snapshot.settings)) void makeRecap(snapshot, true);
   return snapshot;
 }
@@ -236,6 +236,12 @@ async function celebrateOnce(snapshot: Snapshot): Promise<void> {
   const { title, body } = todayMessage(snapshot, todayView(snapshot), 0);
   await notify('done', title, `${body} No more reminders today.`);
   if (snapshot.settings.sound) await chime();
+}
+
+/** If today turns out not to be done after all, the "done" notification can come again later. */
+async function forgetCelebration(): Promise<void> {
+  const { celebratedDay } = await browser.storage.local.get('celebratedDay');
+  if (celebratedDay === dayKey()) await browser.storage.local.remove('celebratedDay');
 }
 
 /** The toolbar flame takes the colour of the day. */

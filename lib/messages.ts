@@ -1,16 +1,11 @@
-// What Code Streak says, by situation and by the tone chosen in Settings.
-// Pressure is used while a streak is alive and there is something to lose.
-// After a miss, every tone offers a way back instead of more guilt.
+// What Code Streak says, by situation. Each situation has wordings in three
+// voices (gentle, direct, tough love), mixed together so the words change from
+// day to day and reminder to reminder. Pressure is used while a streak is alive;
+// after a miss, every wording offers a way back instead of more guilt.
 
 import { MILESTONES, type DayState } from './streak';
 
-export type Tone = 'gentle' | 'direct' | 'tough';
-
-export const TONES: { value: Tone; label: string; example: string }[] = [
-  { value: 'gentle', label: 'Gentle', example: 'Still time today. One problem keeps your streak going.' },
-  { value: 'direct', label: 'Direct', example: '12 days on the line. Midnight is coming, and so is a reset.' },
-  { value: 'tough', label: 'Tough love', example: 'You built 12 days. Are you letting them go over one problem?' },
-];
+type Voice = 'gentle' | 'direct' | 'tough';
 
 export type Situation =
   | 'morning'
@@ -41,7 +36,7 @@ export interface MessageValues {
   repairLeft: string;
 }
 
-type Bank = Record<Situation, Record<Tone, Message[]>>;
+type Bank = Record<Situation, Record<Voice, Message[]>>;
 
 const BANK: Bank = {
   morning: {
@@ -131,9 +126,9 @@ const BANK: Bank = {
     ],
   },
   comeback: {
-    gentle: [{ title: 'Welcome back', body: 'Just one problem today. That is all it takes to start again.' }],
-    direct: [{ title: 'Start again today', body: 'One problem on any site. Your best is {best}, and it can be beaten.' }],
-    tough: [{ title: 'Back to work', body: 'One problem. No more breaks after this one.' }],
+    gentle: [{ title: 'Welcome back', body: 'Today is a new start. {left} makes it day one again.' }],
+    direct: [{ title: 'Start again today', body: '{left} today starts a new streak. Your best is {best}, and it can be beaten.' }],
+    tough: [{ title: 'Back to work', body: 'The break is over. {left} today, and no more breaks after this.' }],
   },
   start: {
     gentle: [{ title: 'Day one starts here', body: 'Today needs {left}. Every streak begins with one day.' }],
@@ -174,22 +169,23 @@ function fill(text: string, values: MessageValues): string {
     .replaceAll('{repairLeft}', values.repairLeft || 'double your goal');
 }
 
+/** All wordings of a situation, the three voices taking turns. */
+export function wordings(where: Situation): Message[] {
+  const { gentle, direct, tough } = BANK[where];
+  const all: Message[] = [];
+  for (let i = 0; i < Math.max(gentle.length, direct.length, tough.length); i++) {
+    for (const list of [direct, gentle, tough]) if (list[i]) all.push(list[i]!);
+  }
+  return all;
+}
+
 /**
  * The message for a situation. `variant` picks among the wordings, so repeated
  * reminders do not always say the same thing; the same variant always gives
  * the same message, so a page does not change its words on every redraw.
  */
-export function message(
-  where: Situation,
-  tone: Tone,
-  values: MessageValues,
-  variant = 0,
-): Message {
-  const options = BANK[where][tone] ?? BANK[where].direct;
+export function message(where: Situation, values: MessageValues, variant = 0): Message {
+  const options = wordings(where);
   const chosen = options[Math.abs(Math.floor(variant)) % options.length]!;
   return { title: fill(chosen.title, values), body: fill(chosen.body, values) };
-}
-
-export function isTone(value: unknown): value is Tone {
-  return value === 'gentle' || value === 'direct' || value === 'tough';
 }

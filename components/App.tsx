@@ -17,7 +17,6 @@ import {
   type Solved,
 } from '@/lib/core';
 import { backupFileName, makeBackup, readBackup, restoreBackup } from '@/lib/backup';
-import { TONES } from '@/lib/messages';
 import { RECAP_DAYS } from '@/lib/recap';
 import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/streak';
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
@@ -297,7 +296,7 @@ function StreakCard({ snapshot, view }: { snapshot: Snapshot; view: TodayView })
     urgent: `Still open: ${left}. The streak resets at midnight.`,
     start: `Do ${left} today and this becomes day one.`,
     repair: `You missed yesterday. Do ${view.repairLeft} more today and your streak comes back.`,
-    comeback: 'Welcome back. One problem or commit on any site counts today.',
+    comeback: 'Welcome back. Meet today\'s goal and a new streak starts.',
     rest: `${today} is a rest day. Your streak is safe.`,
     setup: '',
   };
@@ -489,23 +488,6 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
           />
           Play a sound with each reminder
         </label>
-        <fieldset className="wide choice">
-          <legend className="label">How reminders speak to you</legend>
-          {TONES.map((tone) => (
-            <label key={tone.value} className="check">
-              <input
-                type="radio"
-                name="tone"
-                value={tone.value}
-                checked={draft.tone === tone.value}
-                onChange={() => change({ tone: tone.value })}
-              />
-              <span>
-                <b>{tone.label}</b> <span className="hint">“{tone.example}”</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
         <fieldset className="wide choice">
           <legend className="label">Rest days: no goal, and the streak stays safe</legend>
           <div className="rest-days">
