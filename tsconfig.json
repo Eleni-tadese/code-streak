@@ -3,6 +3,6 @@
   "compilerOptions": {
     "jsx": "react-jsx"
   },
-  // The server has its own TypeScript setup in server/tsconfig.json.
-  "exclude": ["node_modules", ".output", "server"]
+  // The server and the phone app have their own TypeScript setups.
+  "exclude": ["node_modules", ".output", "server", "mobile"]
 }
