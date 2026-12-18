@@ -263,7 +263,7 @@ export function pickLeetCode(similar: SimilarProblem[], known: Set<string>, aim:
       title: problem.title,
       url: `https://leetcode.com/problems/${problem.titleSlug}/`,
       difficulty: problem.difficulty,
-      why: `Like ${problem.from}`,
+      why: `Similar to ${problem.from}, which you solved this week`,
     });
     if (picks.length === count) break;
   }

@@ -45,7 +45,9 @@ with no login and without cookies:
   problems you have not solved yet.
 
 It stores in your browser only: the titles and links of the problems you solved in the
-last 14 days, the latest recap, and the suggestions you marked as already solved.
+last 14 days, the latest recap, the suggestions you marked as already solved, and
+your answers on the recap's quick check (which problems you remember and which you
+want to solve again).
 Older days are deleted. The recap is built on your device and sent nowhere.
 
 ## Friends

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
 import { loadSnapshot, type Snapshot } from '@/lib/core';
 import { compare, opening, type Pick, type Problem, type Recap as RecapData } from '@/lib/recap';
@@ -17,7 +17,48 @@ interface Card {
   accent: Accent;
   label: string;
   body: ReactNode;
+  /** Cards with something to do stay until the user moves on. */
+  hold?: boolean;
 }
+
+/** How long a card stays before the next one, unless paused. */
+const CARD_MS = 6000;
+
+/** The user's answers on the review card, for one week. */
+interface ReviewMarks {
+  end: string;
+  marks: Record<string, 'ok' | 'again'>;
+}
+
+/** What the cards need besides the recap itself. */
+interface CardContext {
+  skipped: string[];
+  skip: (key: string) => void;
+  marks: Record<string, 'ok' | 'again'>;
+  mark: (key: string, value: 'ok' | 'again') => void;
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** A number that counts up when its card appears. */
+function CountUp({ n }: { n: number }) {
+  const [shown, setShown] = useState(reducedMotion() ? n : 0);
+  useEffect(() => {
+    if (reducedMotion()) return setShown(n);
+    let frame = 0;
+    const start = performance.now();
+    const step = (time: number) => {
+      const t = Math.min((time - start) / 900, 1);
+      setShown(Math.round(n * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [n]);
+  return <>{shown}</>;
+}
+
+const problemKey = (p: Problem) => `${p.site}:${p.id}`;
 
 const SHORT_DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const PICKS_PER_SITE = 3;
@@ -52,10 +93,16 @@ export function Recap() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [review, setReview] = useState<ReviewMarks>({ end: '', marks: {} });
+  const reviewRef = useRef(review);
+  reviewRef.current = review;
 
   useEffect(() => {
     const load = async () => {
-      const stored = await browser.storage.local.get(['recap', 'recapBuilding', 'recapSkipped']);
+      const stored = await browser.storage.local.get(['recap', 'recapBuilding', 'recapSkipped', 'recapReview']);
+      const savedReview = stored.recapReview as ReviewMarks | undefined;
+      if (savedReview?.marks) setReview(savedReview);
       setRecap((stored.recap as RecapData | undefined) ?? null);
       setBuilding(Boolean(stored.recapBuilding));
       setSkipped(Array.isArray(stored.recapSkipped) ? (stored.recapSkipped as string[]) : []);
@@ -72,18 +119,35 @@ export function Recap() {
     return () => browser.storage.onChanged.removeListener(onChange);
   }, []);
 
-  const cards = recap && snapshot ? makeCards(recap, snapshot, skipped, skip) : [];
+  // Answers from an older week do not carry over.
+  const marks = recap && review.end === recap.end ? review.marks : {};
+  const cards = recap && snapshot ? makeCards(recap, snapshot, { skipped, skip, marks, mark }) : [];
   const last = Math.max(cards.length - 1, 0);
   const at = Math.min(index, last);
+  const go = (to: number) => setIndex(Math.max(0, Math.min(to, last)));
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowRight') setIndex((i) => Math.min(i + 1, last));
       if (event.key === 'ArrowLeft') setIndex((i) => Math.max(i - 1, 0));
+      if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        setPaused((p) => !p);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [last]);
+
+  async function mark(key: string, value: 'ok' | 'again') {
+    const current = reviewRef.current;
+    const next: ReviewMarks = {
+      end: recap!.end,
+      marks: { ...(current.end === recap!.end ? current.marks : {}), [key]: value },
+    };
+    setReview(next);
+    await browser.storage.local.set({ recapReview: next });
+  }
 
   async function skip(key: string) {
     const next = [...new Set([...skipped, key])];
@@ -115,6 +179,15 @@ export function Recap() {
   }
 
   const card = cards[at]!;
+  const playing = !paused && !card.hold && at < last;
+
+  // A click on the card moves on (or back, on its left third), unless it was on a link or button.
+  function onCardClick(event: MouseEvent<HTMLElement>) {
+    if ((event.target as Element).closest('a, button')) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    go(event.clientX - box.left < box.width / 3 ? at - 1 : at + 1);
+  }
+
   return (
     <main className="recap">
       <header className="recap-head">
@@ -130,27 +203,40 @@ export function Recap() {
           <li key={c.key}>
             <button
               type="button"
-              className={i <= at ? 'seen' : ''}
+              className={i < at ? 'seen' : ''}
               aria-label={`Card ${i + 1}: ${c.label}`}
               aria-current={i === at}
-              onClick={() => setIndex(i)}
-            />
+              onClick={() => go(i)}
+            >
+              {i === at && (
+                <span
+                  key={at}
+                  className={`fill${card.hold || at === last ? ' full' : ''}`}
+                  style={{ animationDuration: `${CARD_MS}ms`, animationPlayState: playing ? 'running' : 'paused' }}
+                  onAnimationEnd={() => go(at + 1)}
+                />
+              )}
+            </button>
           </li>
         ))}
       </ol>
-      <section className={`recap-card accent-${card.accent}`} aria-live="polite">
+      <section key={card.key} className={`recap-card accent-${card.accent}`} aria-live="polite" onClick={onCardClick}>
         <p className="recap-label">{card.label}</p>
         {card.body}
       </section>
       <nav className="recap-nav">
-        <button type="button" className="btn" onClick={() => setIndex(at - 1)} disabled={at === 0}>
+        <button type="button" className="text-button" onClick={() => go(at - 1)} disabled={at === 0}>
           ← Back
         </button>
-        <span className="recap-count">
-          {at + 1} / {cards.length}
-        </span>
+        {card.hold || at === last ? (
+          <span className="recap-hint">{at === last ? 'That was your week.' : 'Take your time here.'}</span>
+        ) : (
+          <button type="button" className="text-button" onClick={() => setPaused((p) => !p)}>
+            {paused ? 'Play' : 'Pause'}
+          </button>
+        )}
         {at < last ? (
-          <button type="button" className="btn solid" onClick={() => setIndex(at + 1)}>
+          <button type="button" className="btn solid" onClick={() => go(at + 1)}>
             Next →
           </button>
         ) : (
@@ -159,6 +245,7 @@ export function Recap() {
           </a>
         )}
       </nav>
+      <p className="recap-hint">Cards move on by themselves. Click a card or press → to go faster, Space to pause.</p>
       {recap.errors.length > 0 && (
         <p className="recap-errors">
           Part of the week could not be read ({recap.errors.join('; ')}). Press Update to try again.
@@ -168,7 +255,7 @@ export function Recap() {
   );
 }
 
-function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip: (key: string) => void): Card[] {
+function makeCards(recap: RecapData, snapshot: Snapshot, { skipped, skip, marks, mark }: CardContext): Card[] {
   const cards: Card[] = [];
   const { settings } = snapshot;
   const total = recap.problems.length;
@@ -182,7 +269,10 @@ function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip
       <>
         <h1>{open.title}</h1>
         <p className="recap-line">{open.line}</p>
-        <p className="recap-big">{plural(total, 'problem')}</p>
+        <p className="recap-big">
+          <CountUp n={total} />
+          <small> {total === 1 ? 'problem' : 'problems'}</small>
+        </p>
         <p className="recap-line">solved between {dateLabel(recap.start)} and {dateLabel(recap.end)}.</p>
       </>
     ),
@@ -196,7 +286,7 @@ function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip
     body: (
       <>
         <p className="recap-big">
-          {recap.daysMet}
+          <CountUp n={recap.daysMet} />
           <small> of 7</small>
         </p>
         <ol className="recap-week">
@@ -226,7 +316,9 @@ function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip
       label: 'Problems solved',
       body: (
         <>
-          <p className="recap-big">{total}</p>
+          <p className="recap-big">
+            <CountUp n={total} />
+          </p>
           {problemsCompare && <p className="recap-line">{problemsCompare}.</p>}
           <dl className="recap-split">
             {settings.leetcode && (
@@ -355,7 +447,9 @@ function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip
       label: 'GitHub',
       body: (
         <>
-          <p className="recap-big">{recap.github.commits}</p>
+          <p className="recap-big">
+            <CountUp n={recap.github.commits} />
+          </p>
           <p className="recap-line">
             public contributions, on {plural(recap.github.activeDays, 'day')} of 7.
             {recap.github.activeDays >= 5 ? ' Shipping steadily.' : recap.github.commits ? ' Every commit moves something forward.' : ' A small commit next week is a good start.'}
@@ -366,43 +460,86 @@ function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip
   }
 
   if (total > 0) {
+    const checked = recap.problems.filter((p) => marks[problemKey(p)]).length;
+    const again = recap.problems.filter((p) => marks[problemKey(p)] === 'again').length;
     cards.push({
       key: 'review',
       accent: 'blue',
-      label: 'Review',
+      label: 'Quick check',
+      hold: true,
       body: (
         <>
-          <h1>Look back before moving on.</h1>
-          <p className="recap-line">For each one, can you say the idea in one sentence? Open any you cannot.</p>
-          <ul className="recap-list scroll">
-            {recap.problems.map((p) => (
-              <li key={`${p.site}:${p.id}`}>
-                <a href={p.url} target="_blank" rel="noreferrer">
-                  {p.title}
-                </a>
-                <span className="meta">
-                  {siteName(p.site)}
-                  {level(p) && ` · ${level(p)}`}
-                  {p.tags.length > 0 && ` · ${p.tags.slice(0, 3).join(', ')}`}
-                </span>
-              </li>
-            ))}
+          <h1>Do you still remember these?</h1>
+          <p className="recap-line">
+            These are the problems you solved this week. For each one, think for a moment: could you
+            solve it again without looking? Going back to old problems is how they stick.
+          </p>
+          <p className="recap-progress">
+            {checked} of {total} checked
+            {again > 0 && ` · ${again} to solve again, waiting on the next card`}
+          </p>
+          <ul className="recap-list scroll review">
+            {recap.problems.map((p) => {
+              const key = problemKey(p);
+              const answer = marks[key];
+              return (
+                <li key={key} className={answer ?? ''}>
+                  <a href={p.url} target="_blank" rel="noreferrer">
+                    {p.title}
+                  </a>
+                  <span className="meta">
+                    {siteName(p.site)}
+                    {level(p) && ` · ${level(p)}`}
+                    {p.tags.length > 0 && ` · ${p.tags.slice(0, 3).join(', ')}`}
+                  </span>
+                  <span className="answers" role="group" aria-label={`Do you remember ${p.title}?`}>
+                    <button type="button" aria-pressed={answer === 'ok'} onClick={() => mark(key, 'ok')}>
+                      I remember it
+                    </button>
+                    <button type="button" aria-pressed={answer === 'again'} onClick={() => mark(key, 'again')}>
+                      Solve again
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </>
       ),
     });
   }
 
+  const again = recap.problems.filter((p) => marks[problemKey(p)] === 'again');
   const visible = (['lc', 'cf'] as const).flatMap((site) =>
     recap.picks.filter((p) => p.site === site && !skipped.includes(p.key)).slice(0, PICKS_PER_SITE),
   );
   cards.push({
     key: 'next',
     accent: 'green',
-    label: 'For next week',
+    label: "Next week's practice",
+    hold: true,
     body: (
       <>
-        <h1>Problems picked for you.</h1>
+        <h1>Your problems for next week.</h1>
+        <p className="recap-line">
+          Click a title to open the problem on its site. The line under each one says why it was picked.
+        </p>
+        {again.length > 0 && (
+          <>
+            <h2 className="recap-sub">Solve again first</h2>
+            <ul className="recap-list">
+              {again.map((p) => (
+                <li key={problemKey(p)}>
+                  <a href={p.url} target="_blank" rel="noreferrer">
+                    {p.title}
+                  </a>
+                  <span className="meta">You marked it on the quick check. Try it without your old code.</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h2 className="recap-sub">New problems you have not solved</h2>
         {visible.length > 0 ? (
           <ul className="recap-list picks">
             {visible.map((p) => (
@@ -412,30 +549,30 @@ function makeCards(recap: RecapData, snapshot: Snapshot, skipped: string[], skip
                 </a>
                 <span className="meta">
                   {siteName(p.site)}
-                  {level(p) && ` · ${level(p)}`} · {p.why}
+                  {level(p) && ` · ${p.site === 'cf' ? `rating ${level(p)}` : level(p)}`} · {p.why}
                 </span>
                 <button type="button" className="text-button" onClick={() => skip(p.key)}>
-                  Already solved
+                  Solved it already? Show another
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="recap-line">No picks this time. Press Update to look again.</p>
+          <p className="recap-line">No new picks right now. Press Update at the top to look again.</p>
         )}
         {recap.grow.length > 0 && (
           <p className="recap-line grow">
-            Topic to grow:{' '}
+            <strong>Your weakest topics:</strong>{' '}
             {recap.grow.map((g, i) => (
               <span key={g.site}>
-                {i > 0 && ' and '}
+                {i > 0 && ', and '}
                 <a href={g.url} target="_blank" rel="noreferrer">
                   {g.name}
                 </a>{' '}
-                on {siteName(g.site)} ({g.solved} solved)
+                on {siteName(g.site)} ({g.solved === 0 ? 'none solved yet' : `${g.solved} solved`})
               </span>
             ))}
-            .
+            . A few problems there each week makes you a more complete solver.
           </p>
         )}
       </>

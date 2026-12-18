@@ -182,7 +182,7 @@ async function leetCodePart(username: string, journal: Journal, end: string, ski
       title: daily.title,
       url: `https://leetcode.com/problems/${daily.titleSlug}/`,
       difficulty: daily.difficulty,
-      why: "Today's daily challenge",
+      why: "LeetCode's daily challenge for today",
     });
   }
 
@@ -259,13 +259,15 @@ async function codeforcesPart(handle: string, end: string, skipped: Set<string>)
   // Alternate: grow the weak topic, then go deeper in this week's, so both show up.
   await wait(CODEFORCES_GAP_MS);
   const lowList = await codeforces<{ problems: CodeforcesProblem[] }>(`problemset.problems?tags=${encodeURIComponent(low.name)}`);
-  const grow = pickCodeforces(lowList.problems, solvedOrSkipped, target - 100, target, 3, `Grow ${tidyTopic(low.name)}`);
+  const grow = pickCodeforces(lowList.problems, solvedOrSkipped, target - 100, target, 3, low.solved === 0
+      ? `${tidyTopic(low.name)}: a topic you have not solved on Codeforces yet, at an easy level`
+      : `${tidyTopic(low.name)}: one of your weakest topics (${low.solved} solved)`);
   let more: Pick[] = [];
   if (deeper) {
     await wait(CODEFORCES_GAP_MS);
     const list = await codeforces<{ problems: CodeforcesProblem[] }>(`problemset.problems?tags=${encodeURIComponent(deeper)}`);
     const taken = new Set([...solvedOrSkipped, ...grow.map((p) => p.key.slice(3))]);
-    more = pickCodeforces(list.problems, taken, target, target + 100, 3, `More ${tidyTopic(deeper)}, a step up`);
+    more = pickCodeforces(list.problems, taken, target, target + 100, 3, `${tidyTopic(deeper)}, like this week's problems, a little harder`);
   }
   const picks: Pick[] = [];
   for (let i = 0; i < 3; i++) picks.push(...[grow[i], more[i]].filter((p): p is Pick => Boolean(p)));

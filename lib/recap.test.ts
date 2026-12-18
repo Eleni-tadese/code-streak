@@ -124,7 +124,7 @@ describe('recap picks', () => {
     ];
     const picks = pickLeetCode(similar, new Set(['done']), 'Medium', 5);
     expect(picks.map((p) => p.key)).toEqual(['lc:3sum', 'lc:easy-one']);
-    expect(picks[0]!.why).toBe('Like Two Sum');
+    expect(picks[0]!.why).toBe('Similar to Two Sum, which you solved this week');
   });
 });
 

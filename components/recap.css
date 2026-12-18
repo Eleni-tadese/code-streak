@@ -32,6 +32,8 @@
 }
 
 .recap-steps button {
+  position: relative;
+  overflow: hidden;
   display: block;
   width: 100%;
   height: 4px;
@@ -45,6 +47,30 @@
   background: var(--on-surface);
 }
 
+/* The current card's bar fills while it is shown, then the next card opens. */
+.recap-steps .fill {
+  position: absolute;
+  inset: 0;
+  background: var(--on-surface);
+  transform-origin: left;
+  animation-name: recap-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.recap-steps .fill.full {
+  animation: none;
+}
+
+@keyframes recap-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+button {
+  user-select: none;
+}
+
 .recap-card {
   --accent: var(--on-surface);
   min-height: 420px;
@@ -52,6 +78,13 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-top: 6px solid var(--accent);
+  cursor: pointer;
+  animation: recap-in 0.35s ease-out;
+}
+
+@keyframes recap-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 
 .recap-card.accent-amber { --accent: var(--amber); }
@@ -227,20 +260,12 @@
   color: var(--muted);
 }
 
-.recap-list.picks li {
-  position: relative;
-  padding-right: 110px;
-}
-
 .recap-list.picks .text-button {
-  position: absolute;
-  top: 12px;
-  right: 0;
   font-size: 12px;
 }
 
 .recap-list.scroll {
-  max-height: 280px;
+  max-height: 340px;
   overflow-y: auto;
 }
 
@@ -281,6 +306,70 @@
   display: block;
   height: 100%;
   background: var(--accent);
+  transform-origin: left;
+  animation: recap-fill 0.9s ease-out;
+}
+
+.recap-week li span {
+  animation: recap-in 0.4s ease-out backwards;
+}
+
+.recap-week li:nth-child(2) span { animation-delay: 0.08s; }
+.recap-week li:nth-child(3) span { animation-delay: 0.16s; }
+.recap-week li:nth-child(4) span { animation-delay: 0.24s; }
+.recap-week li:nth-child(5) span { animation-delay: 0.32s; }
+.recap-week li:nth-child(6) span { animation-delay: 0.4s; }
+.recap-week li:nth-child(7) span { animation-delay: 0.48s; }
+
+.recap-sub {
+  margin: 20px 0 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.recap-progress {
+  margin: 12px 0 0;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+/* Quick check: two answers under each problem. */
+.recap-list.review .answers {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.recap-list.review .answers button {
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.recap-list.review .answers button:hover {
+  box-shadow: 2px 2px 0 var(--on-surface);
+}
+
+.recap-list.review .answers button[aria-pressed='true'] {
+  background: var(--on-surface);
+  border-color: var(--on-surface);
+  color: var(--surface);
+}
+
+.recap-list.review li.ok a {
+  color: var(--success-ink);
+}
+
+.recap-list.review li.again a {
+  color: var(--error);
 }
 
 .recap-bars .n {
@@ -301,7 +390,7 @@
   min-width: 150px;
 }
 
-.recap-nav .btn[disabled] {
+.recap-nav [disabled] {
   visibility: hidden;
 }
 
@@ -310,6 +399,13 @@
   font-family: var(--mono);
   font-size: 12px;
   color: var(--muted);
+}
+
+.recap-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
 }
 
 .recap-errors {
@@ -323,4 +419,12 @@
   .recap-big { font-size: 64px; }
   .recap-week span { width: 34px; height: 34px; }
   .recap-bars li { grid-template-columns: 110px 1fr 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-card,
+  .recap-bars .bar span,
+  .recap-week li span {
+    animation: none;
+  }
 }
