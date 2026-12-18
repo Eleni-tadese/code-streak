@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
-import { loadSnapshot, type Snapshot } from '@/lib/core';
+import { loadSnapshot, type Journal, type Snapshot } from '@/lib/core';
 import { compare, opening, type Pick, type Problem, type Recap as RecapData } from '@/lib/recap';
 import '@fontsource/crimson-pro/latin-600.css';
 import '@fontsource/lato/latin-400.css';
@@ -36,6 +36,8 @@ interface CardContext {
   skip: (key: string) => void;
   marks: Record<string, 'ok' | 'again'>;
   mark: (key: string, value: 'ok' | 'again') => void;
+  /** The last day each problem was seen solved. */
+  solvedOn: Map<string, string>;
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -59,6 +61,29 @@ function CountUp({ n }: { n: number }) {
 }
 
 const problemKey = (p: Problem) => `${p.site}:${p.id}`;
+
+/** The last day the extension saw each problem solved, by key ("lc:two-sum", "cf:1791C"). */
+function solvedDays(journal: Journal): Map<string, string> {
+  const days = new Map<string, string>();
+  for (const day of Object.keys(journal).sort()) {
+    const entry = journal[day]!;
+    for (const item of entry.lc) days.set(`lc:${item.id}`, day);
+    for (const item of entry.cf) days.set(`cf:${item.id}`, day);
+  }
+  return days;
+}
+
+/** Next week's picks, split into the ones still open (a few per site) and the ones already solved. */
+function pickLists(recap: RecapData, skipped: string[], solvedOn: Map<string, string>) {
+  const done = recap.picks.filter((p) => solvedOn.has(p.key));
+  const open = (['lc', 'cf'] as const).map((site) =>
+    recap.picks.filter((p) => p.site === site && !skipped.includes(p.key) && !solvedOn.has(p.key)),
+  );
+  return { done, open: open.flatMap((list) => list.slice(0, PICKS_PER_SITE)), short: open.some((list, i) => {
+    const site = (['lc', 'cf'] as const)[i]!;
+    return list.length < PICKS_PER_SITE && done.some((p) => p.site === site);
+  }) };
+}
 
 const SHORT_DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const PICKS_PER_SITE = 3;
@@ -95,12 +120,16 @@ export function Recap() {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [review, setReview] = useState<ReviewMarks>({ end: '', marks: {} });
+  const [journal, setJournal] = useState<Journal>({});
+  // Fresh picks are asked for at most once per built recap.
+  const refilledFor = useRef(0);
   const reviewRef = useRef(review);
   reviewRef.current = review;
 
   useEffect(() => {
     const load = async () => {
-      const stored = await browser.storage.local.get(['recap', 'recapBuilding', 'recapSkipped', 'recapReview']);
+      const stored = await browser.storage.local.get(['recap', 'recapBuilding', 'recapSkipped', 'recapReview', 'journal']);
+      setJournal((stored.journal as Journal | undefined) ?? {});
       const savedReview = stored.recapReview as ReviewMarks | undefined;
       if (savedReview?.marks) setReview(savedReview);
       setRecap((stored.recap as RecapData | undefined) ?? null);
@@ -121,7 +150,16 @@ export function Recap() {
 
   // Answers from an older week do not carry over.
   const marks = recap && review.end === recap.end ? review.marks : {};
-  const cards = recap && snapshot ? makeCards(recap, snapshot, { skipped, skip, marks, mark }) : [];
+  const solvedOn = solvedDays(journal);
+  const cards = recap && snapshot ? makeCards(recap, snapshot, { skipped, skip, marks, mark, solvedOn }) : [];
+
+  // A pick solved and no more waiting for that site: look for new picks by itself.
+  const short = recap ? pickLists(recap, skipped, solvedOn).short : false;
+  useEffect(() => {
+    if (!recap || !short || building || refilledFor.current === recap.builtAt) return;
+    refilledFor.current = recap.builtAt;
+    rebuild();
+  }, [recap, short, building]);
   const last = Math.max(cards.length - 1, 0);
   const at = Math.min(index, last);
   const go = (to: number) => setIndex(Math.max(0, Math.min(to, last)));
@@ -255,7 +293,7 @@ export function Recap() {
   );
 }
 
-function makeCards(recap: RecapData, snapshot: Snapshot, { skipped, skip, marks, mark }: CardContext): Card[] {
+function makeCards(recap: RecapData, snapshot: Snapshot, { skipped, skip, marks, mark, solvedOn }: CardContext): Card[] {
   const cards: Card[] = [];
   const { settings } = snapshot;
   const total = recap.problems.length;
@@ -510,9 +548,9 @@ function makeCards(recap: RecapData, snapshot: Snapshot, { skipped, skip, marks,
   }
 
   const again = recap.problems.filter((p) => marks[problemKey(p)] === 'again');
-  const visible = (['lc', 'cf'] as const).flatMap((site) =>
-    recap.picks.filter((p) => p.site === site && !skipped.includes(p.key)).slice(0, PICKS_PER_SITE),
-  );
+  const { done: donePicks, open: visible } = pickLists(recap, skipped, solvedOn);
+  // A problem to solve again is done once it is solved after the recap's week.
+  const againDone = (p: Problem) => (solvedOn.get(problemKey(p)) ?? '') > recap.end;
   cards.push({
     key: 'next',
     accent: 'green',
@@ -529,17 +567,37 @@ function makeCards(recap: RecapData, snapshot: Snapshot, { skipped, skip, marks,
             <h2 className="recap-sub">Solve again first</h2>
             <ul className="recap-list">
               {again.map((p) => (
-                <li key={problemKey(p)}>
+                <li key={problemKey(p)} className={againDone(p) ? 'solved' : ''}>
                   <a href={p.url} target="_blank" rel="noreferrer">
                     {p.title}
                   </a>
-                  <span className="meta">You marked it on the quick check. Try it without your old code.</span>
+                  <span className="meta">
+                    {againDone(p)
+                      ? `Solved again on ${dateLabel(solvedOn.get(problemKey(p))!)}. It sticks now.`
+                      : 'You marked it on the quick check. Try it without your old code.'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {donePicks.length > 0 && (
+          <>
+            <h2 className="recap-sub">Done from this list: {donePicks.length}</h2>
+            <ul className="recap-list">
+              {donePicks.map((p) => (
+                <li key={p.key} className="solved">
+                  <a href={p.url} target="_blank" rel="noreferrer">
+                    {p.title}
+                  </a>
+                  <span className="meta">Solved on {dateLabel(solvedOn.get(p.key)!)}. A new one took its place below.</span>
                 </li>
               ))}
             </ul>
           </>
         )}
         <h2 className="recap-sub">New problems you have not solved</h2>
+        <p className="recap-hint left">Solve one and it is ticked off here by itself, with a new one in its place.</p>
         {visible.length > 0 ? (
           <ul className="recap-list picks">
             {visible.map((p) => (

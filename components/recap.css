@@ -428,3 +428,22 @@ button {
     animation: none;
   }
 }
+
+/* A pick or a problem to solve again that the extension saw solved. */
+.recap-list li.solved a {
+  color: var(--success-ink);
+  text-decoration-line: line-through;
+}
+
+.recap-list li.solved::before {
+  content: '';
+  flex: 0 0 10px;
+  height: 10px;
+  margin-right: -4px;
+  background: var(--green);
+}
+
+.recap-hint.left {
+  text-align: left;
+  margin-top: 4px;
+}
