@@ -150,6 +150,15 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
             Dashboard
           </button>
         )}
+        {!reminder && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/recap.html') })}
+          >
+            Your week
+          </button>
+        )}
         {reminder && (
           <button type="button" className="text-button" onClick={() => window.close()}>
             Not now

@@ -115,6 +115,11 @@ h2 {
   border-radius: 5px;
 }
 
+/* The link to the weekly recap sits at the far end of the brand row. */
+.brand .week-link {
+  margin-left: auto;
+}
+
 .head {
   display: flex;
   flex-direction: column;

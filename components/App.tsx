@@ -18,6 +18,7 @@ import {
 } from '@/lib/core';
 import { backupFileName, makeBackup, readBackup, restoreBackup } from '@/lib/backup';
 import { TONES } from '@/lib/messages';
+import { RECAP_DAYS } from '@/lib/recap';
 import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/streak';
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
 import { Consistency } from './Consistency';
@@ -105,6 +106,11 @@ export function App() {
         <span className="brand">
           <img src="/icon/48.png" alt="" width={24} height={24} />
           <span className="label">Code Streak · {date}</span>
+          {configured && (
+            <a className="text-button week-link" href="/recap.html">
+              Your week →
+            </a>
+          )}
         </span>
         <div className="title-row">
           <h1>{headline.title}</h1>
@@ -517,6 +523,22 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
                   }
                 />
                 {name.slice(0, 3)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="wide choice">
+          <legend className="label">Weekly recap opens on</legend>
+          <div className="rest-days">
+            {RECAP_DAYS.map((option) => (
+              <label key={option.value} className="check">
+                <input
+                  type="radio"
+                  name="recapDay"
+                  checked={draft.recapDay === option.value}
+                  onChange={() => change({ recapDay: option.value })}
+                />
+                {option.label} evening
               </label>
             ))}
           </div>
