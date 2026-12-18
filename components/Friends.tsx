@@ -4,7 +4,10 @@ import { SITE_KEYS, SITE_NAMES, counts, type SiteKey, type Snapshot } from '@/li
 import {
   MAX_FRIENDS,
   activeWeek,
+  chaseLine,
   lastWeek,
+  rankBoard,
+  type Board,
   loadFriends,
   saveFriends,
   validUsername,
@@ -81,6 +84,7 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
   const [today, setToday] = useState<FriendsToday | null>(null);
   const [draft, setDraft] = useState(EMPTY);
   const [problem, setProblem] = useState('');
+  const [board, setBoard] = useState<Board>('week');
 
   useEffect(() => {
     const load = () =>
@@ -109,9 +113,8 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
     total: mine.lc + mine.cf + mine.gh,
     week: activeWeek([snapshot.activity.lc, snapshot.activity.cf, snapshot.activity.gh]),
   };
-  const rows = [you, ...friends.map((friend) => friendRow(friend, today.rows[friend.id]))].sort(
-    (a, b) => b.total - a.total,
-  );
+  const rows = rankBoard([you, ...friends.map((friend) => friendRow(friend, today.rows[friend.id]))], board);
+  const line = chaseLine(rows, board);
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -157,14 +160,25 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
       <header className="panel-head">
         <div>
           <span className="label">Friends</span>
-          <h2>Today, side by side</h2>
+          <h2>{board === 'week' ? 'Most consistent this week' : 'Today, side by side'}</h2>
         </div>
         {friends.length > 0 && (
-          <button type="button" className="text-button" onClick={() => check(true)}>
-            Check friends again
-          </button>
+          <div className="board-actions">
+            <div className="board-switch" role="group" aria-label="Order the board by">
+              <button type="button" aria-pressed={board === 'week'} onClick={() => setBoard('week')}>
+                This week
+              </button>
+              <button type="button" aria-pressed={board === 'today'} onClick={() => setBoard('today')}>
+                Today
+              </button>
+            </div>
+            <button type="button" className="text-button" onClick={() => check(true)}>
+              Check friends again
+            </button>
+          </div>
         )}
       </header>
+      {friends.length > 0 && line && <p className="chase">{line}</p>}
 
       {friends.length === 0 ? (
         <p className="note">
@@ -176,6 +190,9 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
           <table className="friends">
             <thead>
               <tr>
+                <th scope="col" className="num">
+                  #
+                </th>
                 <th scope="col">Name</th>
                 {SITE_KEYS.map((key) => (
                   <th key={key} scope="col" className="num">
@@ -192,6 +209,7 @@ export function Friends({ snapshot }: { snapshot: Snapshot }) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className={row.you ? 'you' : undefined}>
+                  <td className={`num mono place${row.place === 1 ? ' first' : ''}`}>{row.place}</td>
                   <th scope="row">{row.name}</th>
                   {SITE_KEYS.map((key) => (
                     <td key={key} className="num mono" title={row.cells[key].title}>

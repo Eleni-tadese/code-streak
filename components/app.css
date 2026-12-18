@@ -1108,3 +1108,50 @@ button {
   flex-wrap: wrap;
   gap: 8px 18px;
 }
+
+/* Friends board: order switch, places and the one encouraging line. */
+.board-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.board-switch {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+}
+
+.board-switch button {
+  padding: 4px 12px;
+  border: 0;
+  background: var(--card);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.board-switch button + button {
+  border-left: 1px solid var(--border-strong);
+}
+
+.board-switch button[aria-pressed='true'] {
+  background: var(--on-surface);
+  color: var(--surface);
+}
+
+.friends .place {
+  width: 2.5em;
+  color: var(--muted);
+}
+
+.friends .place.first {
+  color: var(--on-surface);
+  font-weight: 700;
+}
+
+.chase {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
