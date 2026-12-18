@@ -1,6 +1,8 @@
 import { browser } from 'wxt/browser';
 import { DEFAULT_SETTINGS, clampMinutes, dayKey, type Settings } from './core';
 import { MAX_FRIENDS, validUsername, type Friend } from './friends';
+import { isTone } from './messages';
+import { MAX_FREEZES, emptyBook, type Keep, type StreakBook } from './streak';
 
 /** What a backup file holds. Activity calendars are left out: they are read again from the sites. */
 export interface Backup {
@@ -11,12 +13,14 @@ export interface Backup {
   /** Days on which the full goal was met. */
   history: Record<string, boolean>;
   friends: Friend[];
+  /** Freezes, kept days and best streak. Missing in backups made before streak protection. */
+  book: StreakBook;
 }
 
 const NOT_A_BACKUP = 'This file is not a Code Streak backup';
 
 export async function makeBackup(): Promise<Backup> {
-  const stored = await browser.storage.local.get(['settings', 'history', 'friends']);
+  const stored = await browser.storage.local.get(['settings', 'history', 'friends', 'streakBook']);
   return {
     app: 'code-streak',
     version: 1,
@@ -24,6 +28,7 @@ export async function makeBackup(): Promise<Backup> {
     settings: { ...DEFAULT_SETTINGS, ...(stored.settings as Partial<Settings>) },
     history: (stored.history as Record<string, boolean>) ?? {},
     friends: (stored.friends as Friend[]) ?? [],
+    book: { ...emptyBook(), ...(stored.streakBook as Partial<StreakBook>) },
   };
 }
 
@@ -71,6 +76,10 @@ export function readBackup(text: string): Omit<Backup, 'savedAt'> {
     remindMinutes: clampMinutes(Number(s.remindMinutes)),
     sound: flag(s.sound, DEFAULT_SETTINGS.sound),
     window: flag(s.window, DEFAULT_SETTINGS.window),
+    tone: isTone(s.tone) ? s.tone : DEFAULT_SETTINGS.tone,
+    restDays: Array.isArray(s.restDays)
+      ? [...new Set(s.restDays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
+      : [],
   };
 
   const history: Record<string, boolean> = {};
@@ -95,7 +104,29 @@ export function readBackup(text: string): Omit<Backup, 'savedAt'> {
     }
   }
 
-  return { app: 'code-streak', version: 1, settings, history, friends: friends.slice(0, MAX_FRIENDS) };
+  const book = emptyBook();
+  const b = isObject(data.book) ? data.book : {};
+  const count = (value: unknown, max: number) =>
+    typeof value === 'number' && Number.isInteger(value) ? Math.min(max, Math.max(0, value)) : 0;
+  book.freezes = count(b.freezes, MAX_FREEZES);
+  book.earnedAt = count(b.earnedAt, 100_000);
+  book.best = count(b.best, 100_000);
+  if (isObject(b.kept)) {
+    for (const [day, why] of Object.entries(b.kept)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && (why === 'freeze' || why === 'rest' || why === 'repair')) {
+        book.kept[day] = why as Keep;
+      }
+    }
+  }
+
+  return {
+    app: 'code-streak',
+    version: 1,
+    settings,
+    history,
+    friends: friends.slice(0, MAX_FRIENDS),
+    book,
+  };
 }
 
 /**
@@ -103,12 +134,22 @@ export function readBackup(text: string): Omit<Backup, 'savedAt'> {
  * to the ones already here, so restoring never loses a day.
  */
 export async function restoreBackup(backup: Omit<Backup, 'savedAt'>): Promise<number> {
-  const stored = await browser.storage.local.get('history');
+  const stored = await browser.storage.local.get(['history', 'streakBook']);
   const history = { ...((stored.history as Record<string, boolean>) ?? {}), ...backup.history };
+  // Like goal-met days, kept days are added to the ones here, and the larger counts win.
+  const here = { ...emptyBook(), ...(stored.streakBook as Partial<StreakBook>) };
+  const streakBook: StreakBook = {
+    ...here,
+    kept: { ...here.kept, ...backup.book.kept },
+    freezes: Math.max(here.freezes, backup.book.freezes),
+    earnedAt: Math.max(here.earnedAt, backup.book.earnedAt),
+    best: Math.max(here.best, backup.book.best),
+  };
   await browser.storage.local.set({
     settings: backup.settings,
     history,
     friends: backup.friends,
+    streakBook,
   });
   await browser.storage.local.remove('friendsToday');
   return Object.keys(backup.history).length;

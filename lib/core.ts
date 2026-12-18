@@ -6,7 +6,22 @@ import {
   type RepoWork,
 } from './parse';
 
+import { isTone, type Tone } from './messages';
+import {
+  addDays,
+  currentStreak,
+  earn,
+  emptyBook,
+  plan,
+  repairable,
+  repairMet,
+  settle,
+  type Keep,
+  type StreakBook,
+} from './streak';
+
 export * from './parse';
+export type { StreakBook } from './streak';
 
 export type SiteKey = 'lc' | 'cf' | 'gh';
 
@@ -36,6 +51,10 @@ export interface Settings {
   sound: boolean;
   /** Also open a small reminder window in front of the browser. */
   window: boolean;
+  /** How reminders and the dashboard speak. */
+  tone: Tone;
+  /** Weekdays with no goal (0 Sunday to 6 Saturday); they never break the streak. */
+  restDays: number[];
 }
 
 export interface Solved {
@@ -57,6 +76,8 @@ export interface Progress {
   cfError?: string;
   ghError?: string;
   checkedAt: number;
+  /** A comeback day after a break: one problem on any site is enough. */
+  comeback?: boolean;
 }
 
 /** About a year of daily activity on each site, for the consistency map. */
@@ -74,6 +95,8 @@ export interface Snapshot {
   /** Days on which the full goal was met, keyed by YYYY-MM-DD. */
   history: Record<string, boolean>;
   activity: Activity;
+  /** Freezes, rest and repaired days, best streak. */
+  book: StreakBook;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -88,6 +111,8 @@ export const DEFAULT_SETTINGS: Settings = {
   remindMinutes: 30,
   sound: true,
   window: true,
+  tone: 'direct',
+  restDays: [],
 };
 
 /** Shown when a site could not be reached at all, for example just after the PC wakes up. */
@@ -163,6 +188,7 @@ export function remaining(progress: Progress, settings: Settings): Record<SiteKe
 
 /** What is still open, as words: "2 LeetCode, 1 Codeforces and 1 GitHub". */
 export function describeLeft(progress: Progress, settings: Settings): string {
+  if (progress.comeback) return isDone(progress, settings) ? '' : '1 problem on any site';
   const left = remaining(progress, settings);
   const parts = SITE_KEYS.filter((key) => left[key] > 0).map(
     (key) => `${left[key]} ${SITE_NAMES[key]}`,
@@ -172,20 +198,22 @@ export function describeLeft(progress: Progress, settings: Settings): string {
 }
 
 export function isDone(progress: Progress, settings: Settings): boolean {
+  // On a comeback day, one problem or commit on any site is enough.
+  if (progress.comeback) {
+    const goal = goals(settings);
+    const count = counts(progress);
+    return isConfigured(settings) && SITE_KEYS.some((key) => goal[key] > 0 && count[key] > 0);
+  }
   const left = remaining(progress, settings);
   return isConfigured(settings) && SITE_KEYS.every((key) => left[key] === 0);
 }
 
-/** Consecutive goal-met days, ending today if today is done, otherwise yesterday. */
-export function streak(history: Record<string, boolean>): number {
-  const cursor = new Date();
-  if (!history[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
-  let count = 0;
-  while (history[dayKey(cursor)]) {
-    count++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return count;
+/**
+ * Goal-met days in a row, ending today if today is done, otherwise yesterday.
+ * Days kept by a freeze, a rest day or a repair bridge the gap without counting.
+ */
+export function streak(history: Record<string, boolean>, kept: Record<string, Keep> = {}): number {
+  return currentStreak(dayKey(), history, kept);
 }
 
 /** Today's accepted problems plus two years of daily submission counts. */
@@ -327,14 +355,23 @@ export async function fetchGitHubWork(username: string, exclude: string): Promis
 }
 
 export async function loadSnapshot(): Promise<Snapshot> {
-  const stored = await browser.storage.local.get(['settings', 'progress', 'history', 'activity']);
+  const stored = await browser.storage.local.get([
+    'settings',
+    'progress',
+    'history',
+    'activity',
+    'streakBook',
+  ]);
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as Partial<Settings>) };
+  if (!isTone(settings.tone)) settings.tone = DEFAULT_SETTINGS.tone;
+  if (!Array.isArray(settings.restDays)) settings.restDays = [];
   const saved = stored.progress as Progress | undefined;
   return {
     settings,
     progress: saved?.day === dayKey() ? { ...emptyProgress(), ...saved } : emptyProgress(),
     history: (stored.history as Record<string, boolean>) ?? {},
     activity: { ...emptyActivity(), ...(stored.activity as Partial<Activity>) },
+    book: { ...emptyBook(), ...(stored.streakBook as Partial<StreakBook>) },
   };
 }
 
@@ -347,7 +384,7 @@ export async function saveSettings(settings: Settings): Promise<void> {
  * If a site cannot be reached, what we already knew is kept.
  */
 export async function refresh(): Promise<Snapshot> {
-  const { settings, progress: previous, history, activity } = await loadSnapshot();
+  const { settings, progress: previous, history, activity, book: stored } = await loadSnapshot();
   const today = dayKey();
   const progress: Progress = { ...previous, checkedAt: Date.now() };
   delete progress.lcError;
@@ -410,9 +447,19 @@ export async function refresh(): Promise<Snapshot> {
     activity.gh = {};
   }
 
+  // Settle past days (rest days, freezes), then decide whether today is a comeback day.
+  let book = plan(settle(stored, history, settings.restDays, today), history, today);
+  progress.comeback = book.comeback;
+
   if (isDone(progress, settings)) history[progress.day] = true;
   else delete history[progress.day];
 
-  await browser.storage.local.set({ progress, history, activity });
-  return { settings, progress, history, activity };
+  // Double the goal today repairs a missed yesterday.
+  if (repairable(today, history, book.kept) && repairMet(counts(progress), goals(settings))) {
+    book = { ...book, kept: { ...book.kept, [addDays(today, -1)]: 'repair' } };
+  }
+  book = earn(book, currentStreak(today, history, book.kept));
+
+  await browser.storage.local.set({ progress, history, activity, streakBook: book });
+  return { settings, progress, history, activity, book };
 }
