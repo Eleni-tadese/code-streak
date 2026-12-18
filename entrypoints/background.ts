@@ -3,10 +3,8 @@ import {
   SITE_KEYS,
   clampMinutes,
   dayKey,
-  describeLeft,
   goals,
   hasConnectionError,
-  isConfigured,
   isDone,
   loadSnapshot,
   refresh,
@@ -15,9 +13,13 @@ import {
   type Snapshot,
 } from '@/lib/core';
 import { refreshFriends } from '@/lib/friends';
+import { MOOD_COLOR, todayMessage, todayView, type Mood } from '@/lib/view';
 
 const TICK = 'tick';
 const RETRY = 'retry';
+/** Extra reminders in the last hour of the day, while the streak is at stake. */
+const LAST_HOUR = 'last-hour';
+const LAST_HOUR_MINUTES = 15;
 /** How many times in a row a check is repeated after a site could not be reached. */
 const MAX_RETRIES = 5;
 
@@ -39,9 +41,18 @@ export default defineBackground(() => {
   // Then again at the interval chosen in Settings, until the goal is met.
   browser.alarms.onAlarm.addListener(async (alarm) => {
     if (alarm.name === RETRY) return void (await refreshAndBadge());
-    if (alarm.name !== TICK) return;
+    if (alarm.name !== TICK && alarm.name !== LAST_HOUR) return;
     const snapshot = await refreshAndBadge();
-    if (goalOpen(snapshot) && snapshot.settings.remind) await alertUser(snapshot, true);
+    if (!goalOpen(snapshot) || !snapshot.settings.remind) return;
+    await alertUser(snapshot, true);
+    // In the last hour, remind more often than the usual interval.
+    const now = new Date();
+    if (now.getHours() === 23 && snapshot.settings.remindMinutes > LAST_HOUR_MINUTES) {
+      const minutesLeft = 60 - now.getMinutes();
+      if (minutesLeft > LAST_HOUR_MINUTES) {
+        await browser.alarms.create(LAST_HOUR, { delayInMinutes: LAST_HOUR_MINUTES });
+      }
+    }
   });
 
   browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -71,8 +82,9 @@ async function schedule(): Promise<void> {
   await browser.alarms.create(TICK, { periodInMinutes: clampMinutes(settings.remindMinutes) });
 }
 
-function goalOpen({ settings, progress }: Snapshot): boolean {
-  return isConfigured(settings) && !isDone(progress, settings);
+/** True when today still needs work. Rest days and finished days need no reminders. */
+function goalOpen(snapshot: Snapshot): boolean {
+  return !['done', 'rest', 'setup'].includes(todayView(snapshot).state);
 }
 
 async function openWelcome(): Promise<void> {
@@ -120,11 +132,17 @@ async function checkNow(): Promise<Snapshot> {
   const total = SITE_KEYS.reduce((sum, key) => sum + goal[key], 0);
   const open = SITE_KEYS.reduce((sum, key) => sum + left[key], 0);
   const done = isDone(progress, settings);
+  const view = todayView(snapshot);
 
   // Firefox builds use the older 'browserAction' name for the toolbar button.
   const action = browser.action ?? browser.browserAction;
-  await action.setBadgeText({ text: total ? `${total - open}/${total}` : '' });
-  await action.setBadgeBackgroundColor({ color: done ? '#2cbb5d' : '#ffa116' });
+  let badge = total ? `${total - open}/${total}` : '';
+  if (view.state === 'comeback') badge = done ? '1/1' : '0/1';
+  if (view.state === 'rest') badge = 'rest';
+  if (view.state === 'repair') badge = '!';
+  await action.setBadgeText({ text: badge });
+  await action.setBadgeBackgroundColor({ color: MOOD_COLOR[view.mood] });
+  await setIcon(view.mood);
 
   await retryIfOffline(snapshot);
   if (done) await celebrateOnce(snapshot);
@@ -153,27 +171,45 @@ async function retryIfOffline({ progress }: Snapshot): Promise<void> {
  * Tells the user what is left today: a system notification, a chime, and
  * (when `withWindow` is set and enabled in Settings) a small window in front.
  */
-async function alertUser({ settings, progress }: Snapshot, withWindow: boolean): Promise<void> {
-  const left = describeLeft(progress, settings);
-  await notify(
-    'reminder',
-    left ? 'Your streak is waiting' : 'Reminder test',
-    left
-      ? `Still open today: ${left}. One small step is enough to get moving.`
-      : 'This is how a reminder looks and sounds. Today is already done.',
-  );
+async function alertUser(snapshot: Snapshot, withWindow: boolean): Promise<void> {
+  const { settings } = snapshot;
+  // Each reminder of the day uses the next wording, so they do not all say the same thing.
+  const { reminderCount } = await browser.storage.local.get('reminderCount');
+  const count = (reminderCount as { day?: string; n?: number } | undefined)?.day === dayKey()
+    ? ((reminderCount as { n: number }).n ?? 0)
+    : 0;
+  await browser.storage.local.set({ reminderCount: { day: dayKey(), n: count + 1 } });
+
+  const { title, body } = todayMessage(snapshot, todayView(snapshot), count);
+  await notify('reminder', title, body);
   if (settings.sound) await chime();
   if (withWindow && settings.window) await openReminderWindow();
 }
 
 /** One "goal complete" notification on the day the goal is first met. */
-async function celebrateOnce({ settings }: Snapshot): Promise<void> {
+async function celebrateOnce(snapshot: Snapshot): Promise<void> {
   const { celebratedDay } = await browser.storage.local.get('celebratedDay');
   if (celebratedDay === dayKey()) return;
   await browser.storage.local.set({ celebratedDay: dayKey() });
   await closeReminderWindow();
-  await notify('done', 'Goal complete', 'You showed up today. No more reminders until tomorrow.');
-  if (settings.sound) await chime();
+  await browser.alarms.clear(LAST_HOUR);
+  const { title, body } = todayMessage(snapshot, todayView(snapshot), 0);
+  await notify('done', title, `${body} No more reminders today.`);
+  if (snapshot.settings.sound) await chime();
+}
+
+/** The toolbar flame takes the colour of the day. */
+async function setIcon(mood: Mood): Promise<void> {
+  const action = browser.action ?? browser.browserAction;
+  try {
+    if (mood === 'ink') {
+      await action.setIcon({ path: { 16: '/icon/16.png', 32: '/icon/32.png' } });
+    } else {
+      await action.setIcon({ path: { 16: `/icon/mood/${mood}-16.png`, 32: `/icon/mood/${mood}-32.png` } });
+    }
+  } catch (error) {
+    console.warn('Could not change the toolbar icon', error);
+  }
 }
 
 async function notify(id: string, title: string, message: string): Promise<void> {

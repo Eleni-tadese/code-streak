@@ -47,6 +47,16 @@ function inFlame(x, y, scale) {
   return Math.abs(x - (baseX + lean)) <= halfWidth;
 }
 
+/** Flame colours for the toolbar, one per state of the day (see lib/view.ts). */
+const MOODS = {
+  green: [44, 187, 93],
+  amber: AMBER,
+  red: [179, 38, 30],
+  grey: [138, 134, 128],
+};
+
+let flame = AMBER;
+
 /** Color and opacity of one point on the tile. */
 function sample(x, y) {
   const corner = 0.22;
@@ -55,7 +65,7 @@ function sample(x, y) {
   if (Math.hypot(dx, dy) > corner) return null;
 
   if (inFlame(x, y + 0.06, 0.48)) return PAPER; // inner core, sitting low in the flame
-  if (inFlame(x, y, 1)) return AMBER;
+  if (inFlame(x, y, 1)) return flame;
   return INK;
 }
 
@@ -108,4 +118,12 @@ mkdirSync('public/icon', { recursive: true });
 for (const size of [16, 32, 48, 96, 128]) {
   writeFileSync(`public/icon/${size}.png`, drawIcon(size));
 }
+
+// The toolbar icon changes colour with the day: green done, amber open, red urgent, grey resting.
+mkdirSync('public/icon/mood', { recursive: true });
+for (const [name, color] of Object.entries(MOODS)) {
+  flame = color;
+  for (const size of [16, 32]) writeFileSync(`public/icon/mood/${name}-${size}.png`, drawIcon(size));
+}
+flame = AMBER;
 console.log('Icons written to public/icon');
