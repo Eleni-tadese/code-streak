@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaseLine, rankBoard, type Standing } from './friends';
+import { chaseLine, rankBoard, type Standing } from './board';
 
 const week = (n: number) => Array.from({ length: 7 }, (_, i) => i < n);
 const row = (id: string, total: number, days?: number, you = false): Standing => ({

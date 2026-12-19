@@ -103,6 +103,21 @@ If you choose to use it, the server will store only:
   you met your goal, so your streak is the same on every device. Problem titles and
   repository names are not stored.
 
+For leaderboards, the server also stores:
+
+- a board name you choose (until you choose one, your GitHub username, or your
+  LeetCode or Codeforces username if you have no GitHub one),
+- the groups you create or join, and whether you chose to be on the global board.
+
+A group board shows its members only to each other: each member's board name, how many
+of the last 7 days had practice, today's problem and commit counts on each site, and
+whether today's goal is met. It never shows time zones, goals, problem titles or
+repository names. A group is joined only with its invite code. The person who made the
+group can remove members and replace the code, and anyone can leave at any time.
+
+The global board is off unless you turn it on. When it is on, anyone signed in to Code
+Streak can see the same numbers there. Turning it off removes you straight away.
+
 The phone app keeps only the server address and its sign-in session, in the phone's
 secure storage (Keychain on iPhone, Keystore on Android). It sends the phone's time
 zone, such as "Africa/Addis_Ababa", so reminders come at your local times. It asks
