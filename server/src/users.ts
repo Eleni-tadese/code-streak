@@ -19,6 +19,10 @@ export interface User {
   pushToken: string;
   /** The last reminder sent, "YYYY-MM-DD HH:MM", or ''. */
   lastReminder: string;
+  /** The name shown on boards, or '' for the username. */
+  boardName: string;
+  /** True only when the person turned the global board on. */
+  onGlobal: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -136,6 +140,8 @@ interface UserRow {
   reminder_times: string;
   push_token: string;
   last_reminder: string;
+  board_name: string;
+  on_global: number;
   created_at: string;
   updated_at: string;
 }
@@ -155,6 +161,8 @@ function fromRow(row: UserRow): User {
     reminderTimes: readReminderTimes(JSON.parse(row.reminder_times || '[]')) ?? [],
     pushToken: row.push_token ?? '',
     lastReminder: row.last_reminder ?? '',
+    boardName: row.board_name ?? '',
+    onGlobal: row.on_global === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -199,9 +207,10 @@ export async function updateUser(db: D1Database, id: string, input: UserInput): 
 /** Deletes a person and everything stored about them, in one step. */
 export async function deleteUser(db: D1Database, id: string): Promise<boolean> {
   // Progress is removed explicitly too, not only through the table link, so deletion never depends on it.
-  const [, , users] = await db.batch([
+  const [, , , users] = await db.batch([
     db.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM group_members WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ]);
   return (users?.meta.changes ?? 0) > 0;
@@ -230,6 +239,11 @@ export async function setPushToken(db: D1Database, id: string, token: string): P
 
 export async function setLastReminder(db: D1Database, id: string, slot: string): Promise<void> {
   await db.prepare('UPDATE users SET last_reminder = ? WHERE id = ?').bind(slot, id).run();
+}
+
+/** The board name ('' for the username) and whether to be on the global board. */
+export async function setBoardSettings(db: D1Database, id: string, boardName: string, onGlobal: boolean): Promise<void> {
+  await db.prepare('UPDATE users SET board_name = ?, on_global = ? WHERE id = ?').bind(boardName, onGlobal ? 1 : 0, id).run();
 }
 
 /** Users with a phone to remind. */

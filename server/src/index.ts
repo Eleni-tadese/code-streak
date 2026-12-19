@@ -1,6 +1,6 @@
 /**
- * Code Streak server. So far: a health check, a local users table, and a
- * scheduled check of each user's daily goal. Sign-in and push reminders come later.
+ * Code Streak server: GitHub sign-in, each user's settings and daily goal checked
+ * on a timer, phone reminders, and group and global leaderboards.
  */
 import { HISTORY_DAYS, checkDueUsers, checkUser, getProgress, listProgress } from './progress';
 import { todayView } from './today';
@@ -19,6 +19,22 @@ import {
 } from './auth';
 import { remindDueUsers } from './push';
 import {
+  createGroup,
+  globalBoard,
+  groupBoard,
+  joinGroup,
+  leaveAllGroups,
+  leaveGroup,
+  listGroups,
+  readBoardName,
+  readGroupName,
+  readInviteCode,
+  removeFromGroup,
+  replaceCode,
+  type GroupResult,
+} from './boards';
+import type { Board } from '../../lib/board';
+import {
   createUser,
   deleteUser,
   getUser,
@@ -26,6 +42,7 @@ import {
   listUsers,
   readReminderTimes,
   readUserInput,
+  setBoardSettings,
   setPushToken,
   setReminderTimes,
   updateUser,
@@ -127,6 +144,53 @@ async function readJson(request: Request): Promise<unknown> {
   return request.json().catch(() => undefined);
 }
 
+/** 'today' when asked, otherwise this week. */
+function readBoard(url: URL): Board {
+  return url.searchParams.get('board') === 'today' ? 'today' : 'week';
+}
+
+const groupAnswer = (result: GroupResult) => ('error' in result ? json({ error: result.error }, result.status) : json(result.group));
+
+/** /me/groups... and /me/global: the signed-in user's boards. */
+async function boardRoute(db: D1Database, userId: string, action: string, method: string, request: Request, url: URL): Promise<Response> {
+  if (action === 'global' && method === 'GET') return json(await globalBoard(db, userId, readBoard(url)));
+  if (action === 'groups') {
+    if (method === 'GET') return json({ groups: await listGroups(db, userId) });
+    if (method === 'POST') {
+      const name = readGroupName(((await readJson(request)) as { name?: unknown } | undefined)?.name);
+      if (!name) return json({ error: 'Give the group a name of 1 to 40 letters, digits and spaces' }, 400);
+      return groupAnswer(await createGroup(db, userId, name));
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  }
+  if (action === 'groups/join' && method === 'POST') {
+    const code = readInviteCode(((await readJson(request)) as { code?: unknown } | undefined)?.code);
+    if (!code) return json({ error: 'An invite code has 10 letters and digits' }, 400);
+    return groupAnswer(await joinGroup(db, userId, code));
+  }
+
+  const [, groupId, part, rowId] = action.split('/');
+  if (!groupId || !/^[0-9a-f-]{36}$/.test(groupId)) return json({ error: 'Not found' }, 404);
+  if (!part) {
+    if (method === 'GET') {
+      const board = await groupBoard(db, userId, groupId, readBoard(url));
+      return board ? json(board) : json({ error: 'Not found' }, 404);
+    }
+    if (method === 'DELETE') return (await leaveGroup(db, userId, groupId)) ? json({ left: true }) : json({ error: 'Not found' }, 404);
+    return json({ error: 'Method not allowed' }, 405);
+  }
+  if (part === 'code' && method === 'POST') {
+    const group = await replaceCode(db, userId, groupId);
+    return group ? json(group) : json({ error: 'Only the person who made the group can do this' }, 403);
+  }
+  if (part === 'members' && rowId && /^[0-9a-f]{16}$/.test(rowId) && method === 'DELETE') {
+    const result = await removeFromGroup(db, userId, groupId, rowId);
+    if (result === 'not-owner') return json({ error: 'Only the person who made the group can do this' }, 403);
+    return result === 'removed' ? json({ removed: true }) : json({ error: 'Not found' }, 404);
+  }
+  return json({ error: 'Not found' }, 404);
+}
+
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -181,11 +245,21 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         if ('problems' in result) return json({ error: 'Invalid settings', problems: result.problems }, 400);
         const times = readReminderTimes((body as { reminderTimes?: unknown }).reminderTimes ?? user.reminderTimes);
         if (!times) return json({ error: 'Invalid settings', problems: ['reminderTimes must be up to 6 times like "20:00"'] }, 400);
+        const extra = body as { boardName?: unknown; onGlobal?: unknown };
+        const boardName = readBoardName(extra.boardName ?? user.boardName);
+        if (boardName === null) {
+          return json({ error: 'Invalid settings', problems: ['boardName must be up to 30 letters, digits, spaces, dots, dashes or underscores'] }, 400);
+        }
+        const onGlobal = extra.onGlobal ?? user.onGlobal;
+        if (typeof onGlobal !== 'boolean') return json({ error: 'Invalid settings', problems: ['onGlobal must be true or false'] }, 400);
         await updateUser(env.DB, user.id, result.input);
         await setReminderTimes(env.DB, user.id, times);
+        await setBoardSettings(env.DB, user.id, boardName, onGlobal);
         return json(publicUser((await getUser(env.DB, user.id))!));
       }
       if (method === 'DELETE') {
+        // Leaving groups first passes each group on to another member, or deletes it if empty.
+        await leaveAllGroups(env.DB, user.id);
         await deleteUser(env.DB, user.id);
         return json({ deleted: true });
       }
@@ -205,6 +279,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       if (token !== '' && !validPushToken(token)) return json({ error: 'Invalid push address' }, 400);
       await setPushToken(env.DB, user.id, token as string);
       return json({ pushReminders: Boolean(token) });
+    }
+    if (action === 'groups' || action.startsWith('groups/') || action === 'global') {
+      return boardRoute(env.DB, user.id, action, method, request, url);
     }
     if (action === 'signout' && method === 'POST') {
       await endSession(env.DB, request);

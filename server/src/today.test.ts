@@ -17,6 +17,8 @@ const user: User = {
   reminderTimes: [],
   pushToken: '',
   lastReminder: '',
+  boardName: '',
+  onGlobal: false,
   createdAt: '',
   updatedAt: '',
 };
