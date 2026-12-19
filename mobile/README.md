@@ -57,9 +57,12 @@ npm run db:migrate
 6. **Today** shows the goal. Tap **Check now**, or pull down.
 7. Check **Settings and reminders**: change a goal and save, then add and remove a
    reminder time.
-8. Tap **Sign out**. The app goes back to sign-in, and signing in again returns the same
+8. Tap **Boards**, then make a group under **Start a group**. **Share** sends its
+   invite code. To see a second person on the board, a friend can sign in with their
+   own GitHub on Expo Go and join with the code.
+9. Tap **Sign out**. The app goes back to sign-in, and signing in again returns the same
    account.
-9. On the friend's phone, finish with **Delete my account**. This removes the test
+10. On the friend's phone, finish with **Delete my account**. This removes the test
    account from your computer's database. If you want to keep it, sign out instead.
 
 Reminders do not work in Expo Go on Android (Expo removed push from Expo Go in SDK 53).

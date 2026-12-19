@@ -38,6 +38,8 @@ export function Settings({
   const [codeforces, setCodeforces] = useState(me.codeforces);
   const [github, setGithub] = useState(me.github);
   const [ghExclude, setGhExclude] = useState(me.ghExclude);
+  const [boardName, setBoardName] = useState(me.boardName);
+  const [onGlobal, setOnGlobal] = useState(me.onGlobal);
   const [goals, setGoals] = useState({ lcGoal: me.lcGoal, cfGoal: me.cfGoal, ghGoal: me.ghGoal });
   const [times, setTimes] = useState(me.reminderTimes);
   const [newTime, setNewTime] = useState('');
@@ -62,6 +64,8 @@ export function Settings({
       ghExclude: ghExclude.trim(),
       ...goals,
       reminderTimes: times,
+      boardName: boardName.trim(),
+      onGlobal,
     };
     setBusy(true);
     setStatus('Saving…');
@@ -174,6 +178,19 @@ export function Settings({
           </View>
           <Button title="Add" quiet onPress={addTime} />
         </View>
+      </Section>
+
+      <Section title="Boards">
+        <Field label="Name on boards" value={boardName} onChange={setBoardName} placeholder={github.trim() || leetcode.trim() || codeforces.trim()} />
+        <Text style={ui.small}>Empty shows your username. Group boards show you only to people in the group.</Text>
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>Show me on the global board</Text>
+          <Switch value={onGlobal} onValueChange={setOnGlobal} trackColor={{ true: colors.ink, false: colors.borderStrong }} />
+        </View>
+        <Text style={ui.small}>
+          Off unless you turn it on. Everyone signed in can then see your board name, active days this week and
+          today's counts. Saved when you tap Save.
+        </Text>
       </Section>
 
       {status ? <Text style={ui.status}>{status}</Text> : null}

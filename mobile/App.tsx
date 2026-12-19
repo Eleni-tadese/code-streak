@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { SignIn } from './src/SignIn';
 import { Settings } from './src/Settings';
 import { Today } from './src/Today';
+import { Boards } from './src/Boards';
 import {
   SignedOut,
   forgetSession,
@@ -16,7 +17,7 @@ import {
 } from './src/api';
 import { Button, Screen, ui } from './src/ui';
 
-type Page = 'today' | 'settings' | 'welcome';
+type Page = 'today' | 'settings' | 'welcome' | 'boards';
 
 export default function App() {
   const [loaded, setLoaded] = useState(false);
@@ -108,5 +109,16 @@ export default function App() {
     );
   }
 
-  return <Today session={session} onSettings={() => setPage('settings')} onSignedOut={signedOut} />;
+  if (page === 'boards') {
+    return <Boards session={session} onBack={() => setPage('today')} onSignedOut={signedOut} />;
+  }
+
+  return (
+    <Today
+      session={session}
+      onSettings={() => setPage('settings')}
+      onBoards={() => setPage('boards')}
+      onSignedOut={signedOut}
+    />
+  );
 }

@@ -20,10 +20,12 @@ const HEADINGS: Partial<Record<TodayView['state'], string>> = {
 export function Today({
   session,
   onSettings,
+  onBoards,
   onSignedOut,
 }: {
   session: Session;
   onSettings: () => void;
+  onBoards: () => void;
   onSignedOut: () => void;
 }) {
   const [view, setView] = useState<TodayView | null>(null);
@@ -99,6 +101,7 @@ export function Today({
       ) : (
         <>
           <Button title={busy ? 'Checking…' : 'Check now'} busy={busy} onPress={() => void load(true)} />
+          <Button title="Boards" quiet onPress={onBoards} />
           <Link title="Settings and reminders" onPress={onSettings} />
           <Text style={[ui.small, { textAlign: 'center' }]}>
             Pull down to check again. The server also checks every 15 minutes.

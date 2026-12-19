@@ -36,6 +36,9 @@ export interface Me {
   ghExclude: string;
   timeZone: string;
   reminderTimes: string[];
+  /** The name on boards; '' shows the GitHub (or other) username. */
+  boardName: string;
+  onGlobal: boolean;
   pushReminders: boolean;
 }
 
@@ -158,6 +161,50 @@ export async function deleteAccount(session: Session): Promise<void> {
   await call(session, '/me', 'DELETE');
   await forgetSession();
 }
+
+export type Board = 'week' | 'today';
+
+export interface Group {
+  id: string;
+  name: string;
+  code: string;
+  /** True for the person who made the group (or took it over). */
+  owner: boolean;
+  members: number;
+}
+
+export interface BoardRow {
+  /** Means something only on this board; used to remove a member. */
+  id: string;
+  name: string;
+  you: boolean;
+  place: number;
+  activeDays: number;
+  total: number;
+  lc: number | null;
+  cf: number | null;
+  gh: number | null;
+  done: boolean;
+}
+
+export interface BoardAnswer {
+  board: Board;
+  rows: BoardRow[];
+  /** One encouraging line about your place. */
+  line: string;
+}
+
+export const listGroups = async (session: Session) => ((await call(session, '/me/groups', 'GET')) as { groups: Group[] }).groups;
+export const createGroup = (session: Session, name: string) => call(session, '/me/groups', 'POST', { name }) as Promise<Group>;
+export const joinGroup = (session: Session, code: string) => call(session, '/me/groups/join', 'POST', { code }) as Promise<Group>;
+export const groupBoard = (session: Session, id: string, board: Board) =>
+  call(session, `/me/groups/${id}?board=${board}`, 'GET') as Promise<BoardAnswer & { group: Group }>;
+export const leaveGroup = (session: Session, id: string) => call(session, `/me/groups/${id}`, 'DELETE');
+export const newInviteCode = (session: Session, id: string) => call(session, `/me/groups/${id}/code`, 'POST') as Promise<Group>;
+export const removeMember = (session: Session, id: string, rowId: string) =>
+  call(session, `/me/groups/${id}/members/${rowId}`, 'DELETE');
+export const globalBoard = (session: Session, board: Board) =>
+  call(session, `/me/global?board=${board}`, 'GET') as Promise<BoardAnswer & { onBoard: boolean }>;
 
 /** The phone's time zone, like "Africa/Addis_Ababa", or '' if unknown. */
 export function phoneTimeZone(): string {
