@@ -149,6 +149,11 @@ server. If you sign in, in Settings:
   days, and the days you met your goal or kept alive (with whether by a freeze, a
   rest day or a repair), for up to the last 400 days. It sends no problem titles,
   friends, recap or reminder settings.
+- While signed in, the dashboard also shows your group boards and the global board
+  from the server, the same as the phone app. From there you can join or start a
+  group, leave one, set your board name, and turn the global board on or off; those
+  choices are sent to the server. Your username-only friends stay in the browser and
+  are never sent.
 - Signing out deletes the session on the server and in the browser. Deleting your
   account on the phone deletes everything on the server.
 

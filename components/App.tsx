@@ -23,6 +23,7 @@ import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/strea
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
 import { Consistency } from './Consistency';
 import { Friends } from './Friends';
+import { ServerBoards } from './ServerBoards';
 import '@fontsource/crimson-pro/latin-600.css';
 import '@fontsource/lato/latin-400.css';
 import '@fontsource/lato/latin-700.css';
@@ -160,6 +161,7 @@ export function App() {
 
           <Consistency activity={activity} settings={settings} />
           <Friends snapshot={snapshot} />
+          <ServerBoards />
         </>
       )}
 

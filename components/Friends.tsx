@@ -40,7 +40,7 @@ interface Row {
 }
 
 /** Seven small squares, filled for each day with activity on any site. */
-function WeekStrip({ week }: { week?: boolean[] }) {
+export function WeekStrip({ week }: { week?: boolean[] }) {
   if (!week) {
     return (
       <span className="mini-week unknown" title="Not known until every site can be read">

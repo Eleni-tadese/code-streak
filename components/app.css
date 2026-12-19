@@ -1161,3 +1161,54 @@ button {
 .account-row .error-note {
   color: var(--error);
 }
+
+/* Group and global boards from the server (only while signed in) */
+
+.board-tabs {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+.met-mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  vertical-align: middle;
+  background: var(--green, #2cbb5d);
+}
+
+.group-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 12px 0;
+}
+
+.group-info .btn {
+  width: auto;
+}
+
+.invite-code {
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: var(--on-surface);
+}
+
+.board-forms {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.global-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

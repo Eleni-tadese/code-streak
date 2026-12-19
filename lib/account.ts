@@ -93,7 +93,7 @@ async function saveAccount(account: Account): Promise<void> {
 /** The server said the session is no longer valid. */
 export class SignedOut extends Error {}
 
-async function call(account: Pick<Account, 'server' | 'token'>, path: string, method: string, body?: unknown): Promise<unknown> {
+export async function call(account: Pick<Account, 'server' | 'token'>, path: string, method: string, body?: unknown): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(`${account.server}${path}`, {
