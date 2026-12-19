@@ -100,19 +100,24 @@ This needs free accounts at Expo and Firebase. Do it once.
    The server prints `Sent 1 reminder(s)`, and the phone shows the notification.
    A reminder is sent at most 30 minutes after its time, and once per day for each time.
 
-## Going live later (Cloudflare)
+## Going live (Cloudflare, free plan)
 
-1. Make a second GitHub OAuth app with the live address, for example
-   `https://code-streak.<account>.workers.dev/auth/github/callback`.
-2. Make the online database and apply the migrations. The online database id goes into
-   `wrangler.toml`:
+Run these in `server/`. The free Workers plan covers the server, the database and the
+15-minute timer.
 
-   ```bash
-   npx wrangler d1 create code-streak
-   npx wrangler d1 migrations apply code-streak --remote
-   ```
-
-3. Store the GitHub app keys, and a key for the rate limits, as secrets:
+1. Sign in to Cloudflare from the computer: `npx wrangler login` (a browser page opens).
+2. Make the online database: `npx wrangler d1 create code-streak`. It prints a
+   `database_id`. If Wrangler asks to add it to the config for you, answer **no**. Then
+   paste the id over the zeros in `wrangler.jsonc`. The id is not a secret.
+3. Apply the tables: `npx wrangler d1 migrations apply code-streak --remote`.
+4. Deploy once to learn the address: `npx wrangler deploy`. The first time, Wrangler
+   may ask you to pick a `workers.dev` name. The address it prints looks like
+   `https://code-streak-server.<name>.workers.dev`. Sign-in does not work yet.
+5. Make a second GitHub OAuth app (keep the local one for testing), with:
+   - **Homepage URL:** the address from step 4
+   - **Authorization callback URL:** the address + `/auth/github/callback`
+   Then make a client secret.
+6. Store the keys as secrets (each command asks you to paste the value):
 
    ```bash
    npx wrangler secret put GITHUB_CLIENT_ID
@@ -124,14 +129,20 @@ This needs free accounts at Expo and Firebase. Do it once.
    `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. It keeps
    the stored address hashes from being turned back into addresses.
    Do not set `ALLOW_EXPO_GO` or `DEV_PHONE_TOKEN` online.
-4. Deploy: `npx wrangler deploy`.
-5. Build the app with the server built in, so the address field disappears. Cloud builds
-   do not see your shell, so store the address in EAS first:
+7. Check it from the extension (no phone needed): open the dashboard, **Settings** →
+   **Phone and boards**, type the address from step 4, and **Sign in with GitHub**.
+   Then **Sync now**, and see that the **Boards** panel appears under Friends.
+   To see that the server can read the sites, wait for the next quarter hour, then run
+   `npx wrangler d1 execute code-streak --remote --command "SELECT day, lc, cf, gh, errors FROM progress"`.
+   Your counts should match the extension, and `errors` should be `{}`.
+8. Phone app later: build it with the server built in, so the address field disappears.
+   Cloud builds do not see your shell, so store the address in EAS first:
    `eas env:create --name CODE_STREAK_SERVER --value https://... --environment preview`,
    then run `eas build -p android --profile preview`.
-6. Before sharing the app with others, update `PRIVACY.md`: its server section still
-   says "not live". Rate limits are already on (see `server/src/limits.ts`).
-   If a limit is too tight for real use, change its numbers in `RULES` there.
+9. Before sharing the app or the extension's sign-in with others, update `PRIVACY.md`:
+   its server section still says "not live". Rate limits are already on (see
+   `server/src/limits.ts`). If a limit is too tight for real use, change its numbers in
+   `RULES` there.
 
 ## Checks
 
