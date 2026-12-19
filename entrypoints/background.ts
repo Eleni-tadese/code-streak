@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { syncAccount } from '@/lib/account';
 import {
   SITE_KEYS,
   clampMinutes,
@@ -68,6 +69,13 @@ export default defineBackground(() => {
     if (message?.type === 'refresh-friends') void checkFriends(Boolean(message.force));
     // The recap page asks for the latest week to be built (again).
     if (message?.type === 'build-recap') void loadSnapshot().then((snapshot) => makeRecap(snapshot, false));
+    // Settings asks for a full sync right after sign-in or a save; answers when it is done.
+    if (message?.type === 'sync-account') {
+      void loadSnapshot()
+        .then((snapshot) => syncAccount({ ...snapshot, today: dayKey() }, Boolean(message.force)))
+        .then(sendResponse, () => sendResponse(null));
+      return true;
+    }
     // Lets a page find out whether this background script is as new as the page itself.
     if (message?.type === 'build') sendResponse(__BUILD__);
   });
@@ -186,6 +194,8 @@ async function checkNow(): Promise<Snapshot> {
   if (done) await celebrateOnce(snapshot);
   else await forgetCelebration();
   if (isConfigured(snapshot.settings)) void makeRecap(snapshot, true);
+  // Signed in to the server (optional): send what changed, so the phone shows the same streak.
+  void syncAccount({ ...snapshot, today: dayKey() }).catch((error) => console.warn('Could not sync', error));
   return snapshot;
 }
 

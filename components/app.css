@@ -1155,3 +1155,9 @@ button {
   margin: 0 0 12px;
   font-size: 15px;
 }
+
+/* Optional sign-in row under the backup row */
+
+.account-row .error-note {
+  color: var(--error);
+}

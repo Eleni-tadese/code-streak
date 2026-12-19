@@ -17,6 +17,7 @@ import {
   type Solved,
 } from '@/lib/core';
 import { backupFileName, makeBackup, readBackup, restoreBackup } from '@/lib/backup';
+import { cleanServer, loadAccount, signIn, signOut, type Account } from '@/lib/account';
 import { RECAP_DAYS } from '@/lib/recap';
 import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/streak';
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
@@ -527,7 +528,8 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
         </fieldset>
         <p className="form-note">
           Code Streak reads only your public profiles, using these usernames. It never asks for a
-          password, and everything it stores stays in this browser.
+          password, and everything it stores stays in this browser, unless you choose to sign in to a
+          server below.
         </p>
         <div className="form-actions">
           <button className="btn solid" type="submit">
@@ -540,7 +542,120 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
         </div>
       </form>
       <BackupRow />
+      <AccountRow />
     </details>
+  );
+}
+
+/**
+ * Optional sign-in to the Code Streak server, for the phone app and the boards.
+ * Without it the extension talks to no server.
+ */
+function AccountRow() {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [server, setServer] = useState('https://');
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void loadAccount().then((saved) => {
+      setAccount(saved);
+      if (saved) setServer(saved.server);
+    });
+    // The background script updates the account after each sync.
+    const listener = (changes: Record<string, { newValue?: unknown }>) => {
+      if (changes.account) setAccount((changes.account.newValue as Account | undefined) ?? null);
+    };
+    browser.storage.local.onChanged.addListener(listener);
+    return () => browser.storage.local.onChanged.removeListener(listener);
+  }, []);
+
+  async function syncNow(): Promise<Account | null> {
+    return (await browser.runtime.sendMessage({ type: 'sync-account', force: true })) as Account | null;
+  }
+
+  async function start() {
+    const address = cleanServer(server);
+    if (!address) return setStatus({ text: 'The server address should look like https://code-streak.example.workers.dev', error: true });
+    setBusy(true);
+    setStatus(null);
+    try {
+      setAccount(await signIn(address));
+      setStatus({ text: 'Signed in. Sending your settings and streak…' });
+      const synced = await syncNow();
+      setStatus(synced?.problem ? { text: synced.problem, error: true } : { text: 'Signed in and synced.' });
+    } catch (error) {
+      setStatus({ text: (error as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sync() {
+    setBusy(true);
+    const synced = await syncNow().catch(() => null);
+    setBusy(false);
+    if (!synced) return setStatus({ text: 'Signed out. Sign in again to sync.', error: true });
+    setStatus(synced.problem ? { text: synced.problem, error: true } : { text: 'Synced.' });
+  }
+
+  async function leave() {
+    setBusy(true);
+    await signOut();
+    setAccount(null);
+    setBusy(false);
+    setStatus({ text: 'Signed out. Code Streak talks to no server now.' });
+  }
+
+  return (
+    <div className="backup account-row">
+      <span className="label">Phone and boards (optional)</span>
+      {account ? (
+        <>
+          <p className="form-note">
+            Signed in as <strong>{account.login}</strong> on {new URL(account.server).host}. Your usernames, goals,
+            rest days and goal-met days are sent there, so the phone app and group boards show the same streak.
+            {account.syncedAt ? ` Last synced at ${new Date(account.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : ''}
+          </p>
+          {account.problem && <p className="form-note error-note">{account.problem}</p>}
+          <div className="form-actions">
+            <button className="btn" type="button" disabled={busy} onClick={() => void sync()}>
+              Sync now
+            </button>
+            <button className="btn" type="button" disabled={busy} onClick={() => void leave()}>
+              Sign out
+            </button>
+            {status && (
+              <span className={status.error ? 'saved error' : 'saved'} role="status">
+                {status.text}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="form-note">
+            Sign in to a Code Streak server to get reminders on your phone and join group boards. The browser will
+            ask for two permissions first: the GitHub sign-in window and this server address. GitHub shares only
+            your username and account number.
+          </p>
+          <label className="wide">
+            <span className="label">Server address</span>
+            <input type="url" value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://code-streak.example.workers.dev" />
+          </label>
+          <div className="form-actions">
+            <button className="btn solid" type="button" disabled={busy} onClick={() => void start()}>
+              {busy ? 'Signing in…' : 'Sign in with GitHub'}
+            </button>
+            {status && (
+              <span className={status.error ? 'saved error' : 'saved'} role="status">
+                {status.text}
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
