@@ -24,8 +24,17 @@ describe('readUserInput', () => {
         ghGoal: 1,
         ghExclude: 'A2SV_Solved_Questions, notes',
         timeZone: 'Africa/Addis_Ababa',
+        restDays: [],
       },
     });
+  });
+
+  it('accepts rest days as up to six different weekdays', () => {
+    const base = { leetcode: 'a' };
+    expect(readUserInput({ ...base, restDays: [5, 0] })).toMatchObject({ input: { restDays: [0, 5] } });
+    for (const bad of [[7], [1, 1], [0, 1, 2, 3, 4, 5, 6], ['1'], 'sunday']) {
+      expect(readUserInput({ ...base, restDays: bad })).toHaveProperty('problems');
+    }
   });
 
   it('fills in default goals and empty usernames', () => {

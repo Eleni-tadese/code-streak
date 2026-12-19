@@ -64,12 +64,14 @@ describe('boards', () => {
       day('sara', '2026-12-08', 5),
       // Abel: a saved day with zero counts is not an active day.
       day('abel', '2026-12-15', 0),
+      // A day met in the extension (no counts) is an active day.
+      day('abel', '2026-12-11', 0, 0, 0, 1),
     ];
     const answer = await buildBoard('g1', people, days, 'you', 'week', NOW);
     expect(answer.rows.map((r) => [r.name, r.place, r.activeDays])).toEqual([
       ['sara-lc', 1, 4],
       ['you-gh', 2, 3],
-      ['Abel', 3, 0],
+      ['Abel', 3, 1],
     ]);
     const you = answer.rows.find((r) => r.you)!;
     expect([you.lc, you.cf, you.gh, you.total]).toEqual([1, null, 2, 3]);

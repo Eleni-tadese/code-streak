@@ -13,6 +13,7 @@ const user: User = {
   ghGoal: 1,
   ghExclude: '',
   timeZone: 'UTC',
+  restDays: [],
   checkedAt: '',
   reminderTimes: [],
   pushToken: '',

@@ -28,6 +28,8 @@ export const RULES = {
   newCode: { max: 10, seconds: DAY },
   saveSettings: { max: 30, seconds: MINUTES_10 },
   push: { max: 10, seconds: MINUTES_10 },
+  /** The extension sending its goal-met and kept days, per account. */
+  history: { max: 20, seconds: DAY },
 } satisfies Record<string, Rule>;
 
 export type RuleName = keyof typeof RULES;

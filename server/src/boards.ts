@@ -121,7 +121,8 @@ export async function buildBoard(
       const today = dayIn(person.time_zone, now);
       const week = Array.from({ length: 7 }, (_, i) => {
         const day = saved.get(addDays(today, i - 6));
-        return Boolean(day && day.lc + day.cf + day.gh > 0);
+        // A met day counts even with no counts: days sent from the extension have none.
+        return Boolean(day && (day.done === 1 || day.lc + day.cf + day.gh > 0));
       });
       const t = saved.get(today);
       const count = (username: string, value: number | undefined) => (username ? (value ?? 0) : null);

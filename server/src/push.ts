@@ -3,11 +3,11 @@
  * open, the server checks the sites again and sends a push notification with the
  * same mixed wordings as the extension. Each reminder is sent once.
  */
-import { checkUser, HISTORY_DAYS, listProgress } from './progress';
+import { checkUser } from './progress';
+import { viewOf } from './sync';
 import { clockIn, dayIn } from './time';
-import { todayView, type TodayView } from './today';
+import type { TodayView } from './today';
 import { listPushUsers, setLastReminder, setPushToken, type User } from './users';
-import { addDays } from '../../lib/streak';
 
 /** A reminder is still sent this long after its time (the timer runs every 15 minutes). */
 export const LATE_MINUTES = 30;
@@ -79,8 +79,7 @@ export async function remindDueUsers(db: D1Database, fetcher: typeof fetch = fet
     await setLastReminder(db, user.id, slot!);
     try {
       await checkUser(db, user);
-      const days = await listProgress(db, user.id, addDays(dayIn(user.timeZone, now), -HISTORY_DAYS));
-      const message = reminderFor(todayView(user, days, Number(slot!.slice(11, 13)), now));
+      const message = reminderFor(await viewOf(db, user, Number(slot!.slice(11, 13)), now));
       if (!message) continue;
       const result = await sendPush(user.pushToken, message, fetcher);
       if (result === 'sent') sent++;

@@ -2,9 +2,7 @@
  * Code Streak server: GitHub sign-in, each user's settings and daily goal checked
  * on a timer, phone reminders, and group and global leaderboards.
  */
-import { HISTORY_DAYS, checkDueUsers, checkUser, getProgress, listProgress } from './progress';
-import { todayView } from './today';
-import { addDays } from '../../lib/streak';
+import { checkDueUsers, checkUser, getProgress } from './progress';
 import { dayIn } from './time';
 import {
   createSession,
@@ -34,6 +32,7 @@ import {
   type GroupResult,
 } from './boards';
 import type { Board } from '../../lib/board';
+import { readHistory, saveHistory, viewOf } from './sync';
 import { addressKey, forgetOldCounts, limit, waitText, type RuleName, type Verdict } from './limits';
 import {
   createUser,
@@ -277,8 +276,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         if (!body || typeof body !== 'object' || Array.isArray(body)) {
           return json({ error: 'Invalid settings', problems: ['The body must be a JSON object'] }, 400);
         }
-        const { leetcode, codeforces, github, lcGoal, cfGoal, ghGoal, ghExclude, timeZone } = user;
-        const result = readUserInput({ leetcode, codeforces, github, lcGoal, cfGoal, ghGoal, ghExclude, timeZone, ...body });
+        const { leetcode, codeforces, github, lcGoal, cfGoal, ghGoal, ghExclude, timeZone, restDays } = user;
+        const result = readUserInput({ leetcode, codeforces, github, lcGoal, cfGoal, ghGoal, ghExclude, timeZone, restDays, ...body });
         if ('problems' in result) return json({ error: 'Invalid settings', problems: result.problems }, 400);
         const times = readReminderTimes((body as { reminderTimes?: unknown }).reminderTimes ?? user.reminderTimes);
         if (!times) return json({ error: 'Invalid settings', problems: ['reminderTimes must be up to 6 times like "20:00"'] }, 400);
@@ -303,13 +302,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return json({ error: 'Method not allowed' }, 405);
     }
     if (action === 'view' && method === 'GET') {
-      const days = await listProgress(env.DB, user.id, addDays(dayIn(user.timeZone), -HISTORY_DAYS));
-      return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
+      return json(await viewOf(env.DB, user, Number(url.searchParams.get('variant')) || 0));
     }
     if (action === 'check' && method === 'POST') {
       if (Date.now() - Date.parse(user.checkedAt || '1970-01-01') >= CHECK_REST_MS) await checkUser(env.DB, user);
-      const days = await listProgress(env.DB, user.id, addDays(dayIn(user.timeZone), -HISTORY_DAYS));
-      return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
+      return json(await viewOf(env.DB, user, Number(url.searchParams.get('variant')) || 0));
     }
     if (action === 'push' && method === 'PUT') {
       const blocked = await over(env.DB, 'push', user.id);
@@ -318,6 +315,14 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       if (token !== '' && !validPushToken(token)) return json({ error: 'Invalid push address' }, 400);
       await setPushToken(env.DB, user.id, token as string);
       return json({ pushReminders: Boolean(token) });
+    }
+    if (action === 'history' && method === 'POST') {
+      const blocked = await over(env.DB, 'history', user.id);
+      if (blocked) return blocked;
+      const today = dayIn(user.timeZone);
+      const read = readHistory(await readJson(request), today);
+      if ('problem' in read) return json({ error: read.problem }, 400);
+      return json({ saved: await saveHistory(env.DB, user.id, read.history, today) });
     }
     if (action === 'groups' || action.startsWith('groups/') || action === 'global') {
       return boardRoute(env.DB, user.id, action, method, request, url);
@@ -345,8 +350,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         return json((await getProgress(env.DB, id, day)) ?? { day, checked: false });
       }
       if (action === 'view' && method === 'GET') {
-        const days = await listProgress(env.DB, id, addDays(dayIn(user.timeZone), -HISTORY_DAYS));
-        return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
+        return json(await viewOf(env.DB, user, Number(url.searchParams.get('variant')) || 0));
       }
       if (action === 'check' && method === 'POST') return json(await checkUser(env.DB, user));
       return json({ error: 'Not found' }, 404);

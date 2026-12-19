@@ -11,6 +11,8 @@ export interface User {
   ghExclude: string;
   /** For example "Africa/Addis_Ababa"; "today" starts at midnight there. */
   timeZone: string;
+  /** Weekdays with no goal, 0 Sunday to 6 Saturday. */
+  restDays: number[];
   /** When the scheduled check last looked at this user, or '' if never. */
   checkedAt: string;
   /** Reminder times, "HH:MM" in the user's time zone. */
@@ -48,8 +50,16 @@ export function validPushToken(value: unknown): value is string {
 
 export type UserInput = Pick<
   User,
-  'leetcode' | 'codeforces' | 'github' | 'lcGoal' | 'cfGoal' | 'ghGoal' | 'ghExclude' | 'timeZone'
+  'leetcode' | 'codeforces' | 'github' | 'lcGoal' | 'cfGoal' | 'ghGoal' | 'ghExclude' | 'timeZone' | 'restDays'
 >;
+
+/** Up to six different weekdays (0 to 6), sorted; at least one day must keep a goal. */
+export function readRestDays(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length > 6) return null;
+  if (!value.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return null;
+  const days = [...new Set(value as number[])].sort();
+  return days.length === value.length ? days : null;
+}
 
 import { validTimeZone } from './time';
 
@@ -100,7 +110,12 @@ export function readUserInput(body: unknown): { input: UserInput } | { problems:
     ghGoal: goal('ghGoal', 1),
     ghExclude: '',
     timeZone: 'UTC',
+    restDays: [],
   };
+
+  const rest = readRestDays(body.restDays ?? []);
+  if (!rest) problems.push('restDays must be up to 6 different weekdays from 0 (Sunday) to 6 (Saturday)');
+  else input.restDays = rest;
 
   const zone = body.timeZone ?? 'UTC';
   if (typeof zone !== 'string' || !validTimeZone(zone)) {
@@ -136,6 +151,7 @@ interface UserRow {
   gh_goal: number;
   gh_exclude: string;
   time_zone: string;
+  rest_days: string;
   checked_at: string;
   reminder_times: string;
   push_token: string;
@@ -157,6 +173,7 @@ function fromRow(row: UserRow): User {
     ghGoal: row.gh_goal,
     ghExclude: row.gh_exclude,
     timeZone: row.time_zone,
+    restDays: readRestDays(JSON.parse(row.rest_days || '[]')) ?? [],
     checkedAt: row.checked_at,
     reminderTimes: readReminderTimes(JSON.parse(row.reminder_times || '[]')) ?? [],
     pushToken: row.push_token ?? '',
@@ -184,10 +201,10 @@ export async function createUser(db: D1Database, input: UserInput): Promise<User
   const id = crypto.randomUUID();
   await db
     .prepare(
-      `INSERT INTO users (id, leetcode, codeforces, github, lc_goal, cf_goal, gh_goal, gh_exclude, time_zone)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, leetcode, codeforces, github, lc_goal, cf_goal, gh_goal, gh_exclude, time_zone, rest_days)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, input.timeZone)
+    .bind(id, input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, input.timeZone, JSON.stringify(input.restDays))
     .run();
   return (await getUser(db, id))!;
 }
@@ -196,10 +213,10 @@ export async function updateUser(db: D1Database, id: string, input: UserInput): 
   const { meta } = await db
     .prepare(
       `UPDATE users SET leetcode = ?, codeforces = ?, github = ?, lc_goal = ?, cf_goal = ?,
-         gh_goal = ?, gh_exclude = ?, time_zone = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         gh_goal = ?, gh_exclude = ?, time_zone = ?, rest_days = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?`,
     )
-    .bind(input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, input.timeZone, id)
+    .bind(input.leetcode, input.codeforces, input.github, input.lcGoal, input.cfGoal, input.ghGoal, input.ghExclude, input.timeZone, JSON.stringify(input.restDays), id)
     .run();
   return meta.changes ? getUser(db, id) : null;
 }
@@ -207,8 +224,9 @@ export async function updateUser(db: D1Database, id: string, input: UserInput): 
 /** Deletes a person and everything stored about them, in one step. */
 export async function deleteUser(db: D1Database, id: string): Promise<boolean> {
   // Progress is removed explicitly too, not only through the table link, so deletion never depends on it.
-  const [, , , users] = await db.batch([
+  const [, , , , users] = await db.batch([
     db.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM kept_days WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM group_members WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(id),
