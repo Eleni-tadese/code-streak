@@ -50,7 +50,15 @@ export async function sendPush(
     const response = await fetcher('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: token, title: message.title, body: message.body, sound: 'default', priority: 'high' }),
+      // channelId: the "Daily reminders" channel the phone app makes on Android.
+      body: JSON.stringify({
+        to: token,
+        title: message.title,
+        body: message.body,
+        sound: 'default',
+        priority: 'high',
+        channelId: 'reminders',
+      }),
     });
     const json = (await response.json().catch(() => null)) as {
       data?: { status?: string; details?: { error?: string } };

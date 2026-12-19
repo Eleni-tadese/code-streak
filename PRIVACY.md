@@ -103,6 +103,12 @@ If you choose to use it, the server will store only:
   you met your goal, so your streak is the same on every device. Problem titles and
   repository names are not stored.
 
+The phone app keeps only the server address and its sign-in session, in the phone's
+secure storage (Keychain on iPhone, Keystore on Android). It sends the phone's time
+zone, such as "Africa/Addis_Ababa", so reminders come at your local times. It asks
+to send notifications only when you turn reminders on, and turning them off removes
+the push address from the server.
+
 It will read the same public activity the extension reads, with no tokens of yours,
 and send nothing to the sites except your usernames. It will not use analytics or
 advertising, and you will be able to delete your account and everything stored about
