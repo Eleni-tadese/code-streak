@@ -7,13 +7,30 @@ import { todayView } from './today';
 import { addDays } from '../../lib/streak';
 import { dayIn } from './time';
 import {
+  createSession,
+  endSession,
+  readGitHubAccount,
+  returnWithToken,
+  sessionUser,
+  startSignIn,
+  takeState,
+  userForGitHub,
+  validReturnTo,
+} from './auth';
+import { remindDueUsers } from './push';
+import {
   createUser,
   deleteUser,
   getUser,
   listDueUsers,
   listUsers,
+  readReminderTimes,
   readUserInput,
+  setPushToken,
+  setReminderTimes,
   updateUser,
+  validPushToken,
+  type User,
 } from './users';
 
 export interface Env {
@@ -23,6 +40,34 @@ export interface Env {
    * the same Wi-Fi read one user's day before sign-in exists. Never set it when deployed.
    */
   DEV_PHONE_TOKEN?: string;
+  /** From the GitHub OAuth app (github.com → Settings → Developer settings → OAuth Apps). */
+  GITHUB_CLIENT_ID?: string;
+  /** Secret: in .dev.vars locally, and `wrangler secret put` when deployed. */
+  GITHUB_CLIENT_SECRET?: string;
+  /** "true" only in development: lets sign-in return to Expo Go (exp://) as well as the app. */
+  ALLOW_EXPO_GO?: string;
+}
+
+/** Sends the browser on to another address. */
+function redirect(location: string): Response {
+  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
+}
+
+/** A plain page for sign-in problems, shown in the phone's browser. */
+function signInError(text: string, status = 400): Response {
+  return new Response(`Sign-in did not work: ${text}. Close this page and try again.`, {
+    status,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+/** A check from the phone is skipped if the user was checked less than this long ago. */
+const CHECK_REST_MS = 60_000;
+
+/** What the phone gets about its own user: no push address, just whether one is set. */
+function publicUser(user: User) {
+  const { pushToken, lastReminder: _last, checkedAt: _checked, ...rest } = user;
+  return { ...rest, pushReminders: Boolean(pushToken) };
 }
 
 const VERSION = '0.1.0';
@@ -92,6 +137,82 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return json({ service: 'code-streak-server', version: VERSION, ok: true });
   }
 
+  // Sign-in with GitHub: the phone opens /auth/github/start in a browser and comes back with a session.
+  if (pathname === '/auth/github/start' && method === 'GET') {
+    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return signInError('the server has no GitHub app set up', 503);
+    const returnTo = url.searchParams.get('return_to') ?? '';
+    if (!validReturnTo(returnTo, env.ALLOW_EXPO_GO === 'true')) return signInError('unknown app address');
+    return redirect(await startSignIn(env.DB, env.GITHUB_CLIENT_ID, `${url.origin}/auth/github/callback`, returnTo));
+  }
+  if (pathname === '/auth/github/callback' && method === 'GET') {
+    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return signInError('the server has no GitHub app set up', 503);
+    const returnTo = await takeState(env.DB, url.searchParams.get('state') ?? '');
+    if (!returnTo) return signInError('the sign-in link expired');
+    const code = url.searchParams.get('code');
+    if (!code || code.length > 100) return signInError('GitHub sent no code');
+    try {
+      const account = await readGitHubAccount(code, env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET, `${url.origin}/auth/github/callback`);
+      const userId = await userForGitHub(env.DB, account, 'UTC');
+      return redirect(returnWithToken(returnTo, await createSession(env.DB, userId)));
+    } catch (error) {
+      console.error(error);
+      return signInError('GitHub could not confirm the account', 502);
+    }
+  }
+
+  // The signed-in user's own data. Every route here needs a session.
+  if (pathname === '/me' || pathname.startsWith('/me/')) {
+    const userId = await sessionUser(env.DB, request);
+    if (!userId) return json({ error: 'Sign in first' }, 401);
+    const user = await getUser(env.DB, userId);
+    if (!user) return json({ error: 'Sign in first' }, 401);
+    const action = pathname.slice('/me/'.length);
+
+    if (pathname === '/me') {
+      if (method === 'GET') return json(publicUser(user));
+      if (method === 'PUT') {
+        // The phone may send only what changed; the rest keeps its saved value.
+        const body = await readJson(request);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'Invalid settings', problems: ['The body must be a JSON object'] }, 400);
+        }
+        const { leetcode, codeforces, github, lcGoal, cfGoal, ghGoal, ghExclude, timeZone } = user;
+        const result = readUserInput({ leetcode, codeforces, github, lcGoal, cfGoal, ghGoal, ghExclude, timeZone, ...body });
+        if ('problems' in result) return json({ error: 'Invalid settings', problems: result.problems }, 400);
+        const times = readReminderTimes((body as { reminderTimes?: unknown }).reminderTimes ?? user.reminderTimes);
+        if (!times) return json({ error: 'Invalid settings', problems: ['reminderTimes must be up to 6 times like "20:00"'] }, 400);
+        await updateUser(env.DB, user.id, result.input);
+        await setReminderTimes(env.DB, user.id, times);
+        return json(publicUser((await getUser(env.DB, user.id))!));
+      }
+      if (method === 'DELETE') {
+        await deleteUser(env.DB, user.id);
+        return json({ deleted: true });
+      }
+      return json({ error: 'Method not allowed' }, 405);
+    }
+    if (action === 'view' && method === 'GET') {
+      const days = await listProgress(env.DB, user.id, addDays(dayIn(user.timeZone), -HISTORY_DAYS));
+      return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
+    }
+    if (action === 'check' && method === 'POST') {
+      if (Date.now() - Date.parse(user.checkedAt || '1970-01-01') >= CHECK_REST_MS) await checkUser(env.DB, user);
+      const days = await listProgress(env.DB, user.id, addDays(dayIn(user.timeZone), -HISTORY_DAYS));
+      return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
+    }
+    if (action === 'push' && method === 'PUT') {
+      const token = ((await readJson(request)) as { token?: unknown } | undefined)?.token;
+      if (token !== '' && !validPushToken(token)) return json({ error: 'Invalid push address' }, 400);
+      await setPushToken(env.DB, user.id, token as string);
+      return json({ pushReminders: Boolean(token) });
+    }
+    if (action === 'signout' && method === 'POST') {
+      await endSession(env.DB, request);
+      return json({ signedOut: true });
+    }
+    return json({ error: 'Not found' }, 404);
+  }
+
   if (pathname === '/users' || pathname.startsWith('/users/')) {
     const [, , id, action] = pathname.split('/');
     if (!isLocal(url) && !phoneAllowed(url, request, env.DEV_PHONE_TOKEN, action)) {
@@ -157,9 +278,12 @@ export default {
   // Runs on the timer set in wrangler.jsonc.
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(
-      checkDueUsers(env.DB, (limit, before) => listDueUsers(env.DB, limit, before)).then((count) =>
-        console.log(`Checked ${count} user(s)`),
-      ),
+      (async () => {
+        // Reminders first: they are tied to a time, the routine checks are not.
+        const reminded = await remindDueUsers(env.DB);
+        const checked = await checkDueUsers(env.DB, (limit, before) => listDueUsers(env.DB, limit, before));
+        console.log(`Sent ${reminded} reminder(s), checked ${checked} user(s)`);
+      })(),
     );
   },
 } satisfies ExportedHandler<Env>;
