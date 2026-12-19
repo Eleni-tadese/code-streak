@@ -1,27 +1,129 @@
 # Code Streak for phones
 
-An Expo app (Android and iPhone) that shows today's goal, streak and message from the
-Code Streak server. It shows the same states and wordings as the extension, because the
-server builds them from the shared rules in `../lib`.
+An Expo app (Android and iPhone) with:
 
-## Try it on your phone (development)
+- **Sign in with GitHub.** GitHub is asked for no permissions. The session is kept in
+  the phone's secure storage.
+- **Today.** Today's goal, streak and message, the same as the extension popup.
+  The server builds them from the shared rules in `../lib`.
+- **Settings.** Usernames, daily goals, reminder times, sign out, and delete account.
+- **Reminders.** At your reminder times, if the goal is still open, the server sends a
+  notification.
 
-The server runs on your computer for now, and the phone reaches it over the same Wi-Fi.
+The time zone is taken from the phone, so "today" and the reminder times are local.
 
-1. Install **Expo Go** from the Play Store or App Store.
-2. Make a token once: in `server/.dev.vars`, add a line `DEV_PHONE_TOKEN=` followed by a
-   random value of at least 24 characters. This file is git-ignored.
-3. Start the server so the Wi-Fi can reach it: `cd server && npm run dev:phone`.
-   Windows may ask to allow it through the firewall; allow it on private networks.
-4. Start the app: `cd mobile && npx expo start`, then scan the QR code with Expo Go
-   (Android) or the Camera app (iPhone).
-5. In the app, fill in:
-   - the server address, `http://<your computer's Wi-Fi address>:8787`
-     (run `ipconfig` and use the Wi-Fi IPv4 address),
-   - your user id (`curl http://127.0.0.1:8787/users` on the computer),
-   - the token from step 2.
+## Before the test (on the computer, once)
 
-Sign-in replaces the token later, and the server moves online then.
+### 1. A GitHub OAuth app for sign-in
+
+GitHub → Settings → Developer settings → OAuth Apps → New OAuth App:
+
+- **Homepage URL:** `http://<wifi-ip>:8787`
+- **Authorization callback URL:** `http://<wifi-ip>:8787/auth/github/callback`
+
+To find `<wifi-ip>`, run `ipconfig` and use the Wi-Fi IPv4 address, for example
+`10.240.41.73`. If the address changes on another day, update both URLs in the OAuth
+app, and use the new address in the app.
+
+Make a client secret, then add three lines to `server/.dev.vars`. This file is
+git-ignored; never commit it.
+
+```
+GITHUB_CLIENT_ID=<client id>
+GITHUB_CLIENT_SECRET=<client secret>
+ALLOW_EXPO_GO=true
+```
+
+`ALLOW_EXPO_GO=true` lets sign-in return to Expo Go. Leave it out when the server goes
+live.
+
+### 2. The database
+
+```bash
+cd server
+npm run db:migrate
+```
+
+## Test 1: sign-in, settings and today (Expo Go, no build needed)
+
+1. Put the borrowed phone on the same Wi-Fi as the computer, and install **Expo Go**.
+2. Start the server so the Wi-Fi can reach it: `cd server && npm run dev:phone`.
+   Windows may ask about the firewall; allow it on private networks.
+3. Start the app: `cd mobile && npx expo start`. Scan the QR code with Expo Go (Android)
+   or with the Camera app (iPhone).
+4. In the app, type the server address `http://<wifi-ip>:8787` and tap **Sign in with
+   GitHub**. Sign in on the GitHub page and approve.
+5. You arrive at **Welcome**. Add your usernames, set the goals, and tap **Save**.
+6. **Today** shows the goal. Tap **Check now**, or pull down.
+7. Check **Settings and reminders**: change a goal and save, then add and remove a
+   reminder time.
+8. Tap **Sign out**. The app goes back to sign-in, and signing in again returns the same
+   account.
+9. On the friend's phone, finish with **Delete my account**. This removes the test
+   account from your computer's database. If you want to keep it, sign out instead.
+
+Reminders do not work in Expo Go on Android (Expo removed push from Expo Go in SDK 53).
+The app says so on the settings screen. Test 2 covers them.
+
+## Test 2: reminders (an installed Android build)
+
+This needs free accounts at Expo and Firebase. Do it once.
+
+1. `npm install -g eas-cli`, then `eas login`, and in `mobile/` run `eas init`. This adds
+   your Expo project id to `app.json`.
+2. **Firebase** (Android push goes through Google):
+   1. At console.firebase.google.com, make a project.
+   2. Add an Android app with the package `dev.codestreak.app`.
+   3. Download `google-services.json` into `mobile/`. It is git-ignored.
+   4. Store it for the cloud build:
+      `eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment preview`
+3. **Push key:**
+   1. In Firebase, go to Project settings → Service accounts → Generate new private key.
+   2. Run `eas credentials`, then choose Android → preview → Google Service Account →
+      FCM V1, and upload the key file.
+   3. Keep the key file out of the repo, and delete it from the computer afterwards.
+4. Build an installable app: `eas build -p android --profile preview`. When it finishes,
+   open the link on the phone and install the APK.
+5. With the APK, the sign-in returns to `codestreak://auth`, which the server always
+   accepts.
+6. In the app, go to **Settings** and turn on **Remind me on this phone**. Allow
+   notifications.
+7. Add a reminder time a minute or two from now, and tap **Save**. Make sure the goal
+   is still open.
+8. Run the server with the timer test route:
+   `cd server && npx wrangler dev --ip 0.0.0.0 --test-scheduled`.
+9. After the reminder time, run on the computer:
+   `curl "http://127.0.0.1:8787/__scheduled?cron=*/15+*+*+*+*"`
+   The server prints `Sent 1 reminder(s)`, and the phone shows the notification.
+   A reminder is sent at most 30 minutes after its time, and once per day for each time.
+
+## Going live later (Cloudflare)
+
+1. Make a second GitHub OAuth app with the live address, for example
+   `https://code-streak.<account>.workers.dev/auth/github/callback`.
+2. Make the online database and apply the migrations. The online database id goes into
+   `wrangler.toml`:
+
+   ```bash
+   npx wrangler d1 create code-streak
+   npx wrangler d1 migrations apply code-streak --remote
+   ```
+
+3. Store the GitHub app keys as secrets:
+
+   ```bash
+   npx wrangler secret put GITHUB_CLIENT_ID
+   npx wrangler secret put GITHUB_CLIENT_SECRET
+   ```
+
+   Do not set `ALLOW_EXPO_GO` or `DEV_PHONE_TOKEN` online.
+4. Deploy: `npx wrangler deploy`.
+5. Build the app with the server built in, so the address field disappears. Cloud builds
+   do not see your shell, so store the address in EAS first:
+   `eas env:create --name CODE_STREAK_SERVER --value https://... --environment preview`,
+   then run `eas build -p android --profile preview`.
+6. Before sharing the app with others, add rate limits to sign-in and check, and update
+   `PRIVACY.md` (the server section says "not live").
 
 ## Checks
 

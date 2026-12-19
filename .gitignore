@@ -5,3 +5,6 @@ node_modules
 .wrangler
 .dev.vars*
 .env
+
+# Firebase settings for Android push: kept out of the public repo
+google-services.json
