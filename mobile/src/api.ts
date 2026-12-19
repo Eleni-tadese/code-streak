@@ -1,9 +1,12 @@
 /**
- * Talks to the Code Streak server. During development the server runs on the
- * computer, and the phone reaches it over the same Wi-Fi with a token from
- * server/.dev.vars. Sign-in replaces the token later.
+ * Talks to the Code Streak server. The phone signs in with GitHub in the
+ * browser and gets a session token back; the token is kept in the phone's
+ * secure storage and sent as "Authorization: Bearer <token>".
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
+import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
 
 export type Site = 'lc' | 'cf' | 'gh';
 export type Mood = 'green' | 'amber' | 'red' | 'grey' | 'ink';
@@ -21,28 +24,54 @@ export interface TodayView {
   message: { title: string; body: string };
 }
 
-export interface Connection {
-  /** For example http://192.168.1.20:8787 */
+/** The signed-in user's settings, as the server sends them. */
+export interface Me {
+  id: string;
+  leetcode: string;
+  codeforces: string;
+  github: string;
+  lcGoal: number;
+  cfGoal: number;
+  ghGoal: number;
+  ghExclude: string;
+  timeZone: string;
+  reminderTimes: string[];
+  pushReminders: boolean;
+}
+
+export type Settings = Omit<Me, 'id' | 'pushReminders'>;
+
+export interface Session {
+  /** For example http://192.168.1.20:8787 or https://code-streak.example.workers.dev */
   server: string;
-  userId: string;
   token: string;
 }
 
-const KEY = 'connection';
+/** Thrown when the server no longer knows the session; the app goes back to sign-in. */
+export class SignedOut extends Error {}
 
-export async function loadConnection(): Promise<Connection | null> {
-  const saved = await AsyncStorage.getItem(KEY);
+const KEY = 'session';
+
+/** The server address built into the app, if any (app.json, expo.extra.serverUrl). */
+export const BUILT_IN_SERVER: string = (Constants.expoConfig?.extra?.serverUrl as string | undefined) ?? '';
+
+export async function loadSession(): Promise<Session | null> {
+  const saved = await SecureStore.getItemAsync(KEY);
   if (!saved) return null;
   try {
-    const value = JSON.parse(saved) as Connection;
-    return value.server && value.userId && value.token ? value : null;
+    const value = JSON.parse(saved) as Session;
+    return value.server && value.token ? value : null;
   } catch {
     return null;
   }
 }
 
-export async function saveConnection(connection: Connection): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(connection));
+export async function saveSession(session: Session): Promise<void> {
+  await SecureStore.setItemAsync(KEY, JSON.stringify(session));
+}
+
+export async function forgetSession(): Promise<void> {
+  await SecureStore.deleteItemAsync(KEY);
 }
 
 /** Only plain http(s) addresses, without a trailing slash. */
@@ -51,22 +80,49 @@ export function cleanServer(value: string): string | null {
   return /^https?:\/\/[\w.-]+(:\d+)?$/.test(trimmed) ? trimmed : null;
 }
 
-async function call(connection: Connection, path: string, method: 'GET' | 'POST'): Promise<Response> {
+/** The session token from the address the server sends the browser back to. */
+export function tokenFrom(url: string): string | null {
+  const token = url.match(/#token=([\w-]{40,64})$/)?.[1];
+  return token ?? null;
+}
+
+/**
+ * Opens GitHub sign-in in the browser. The server sends the browser back to the
+ * app with "#token=..." at the end. Returns null if the person closed the page.
+ */
+export async function signIn(server: string): Promise<Session | null> {
+  // codestreak://auth in the installed app, exp://<computer>:8081/--/auth in Expo Go.
+  const back = Linking.createURL('auth');
+  const start = `${server}/auth/github/start?return_to=${encodeURIComponent(back)}`;
+  const result = await WebBrowser.openAuthSessionAsync(start, back);
+  if (result.type !== 'success') return null;
+  const token = tokenFrom(result.url);
+  if (!token) throw new Error('Sign-in did not finish. Try again.');
+  return { server, token };
+}
+
+async function call(session: Session, path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
-    const response = await fetch(`${connection.server}/users/${encodeURIComponent(connection.userId)}/${path}`, {
+    const response = await fetch(`${session.server}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${connection.token}` },
+      headers: {
+        Authorization: `Bearer ${session.token}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
-    if (response.status === 403) throw new Error('The server said no. Check the token, and that the server runs with it.');
-    if (response.status === 404) throw new Error('No user with this id on the server.');
-    if (!response.ok) throw new Error(`The server answered ${response.status}.`);
-    return response;
+    const answer = (await response.json().catch(() => ({}))) as { error?: string; problems?: string[] };
+    if (response.status === 401) throw new SignedOut('Please sign in again.');
+    if (!response.ok) {
+      throw new Error(answer.problems?.join('\n') || answer.error || `The server answered ${response.status}.`);
+    }
+    return answer;
   } catch (error) {
     if ((error as Error).name === 'AbortError' || error instanceof TypeError) {
-      throw new Error('Could not reach the server. Is it running, and is the phone on the same Wi-Fi?');
+      throw new Error('Could not reach the server. Check the internet connection and try again.');
     }
     throw error;
   } finally {
@@ -74,13 +130,50 @@ async function call(connection: Connection, path: string, method: 'GET' | 'POST'
   }
 }
 
+export const getMe = (session: Session) => call(session, '/me', 'GET') as Promise<Me>;
+
+/** Saves only the settings given; the server keeps the rest. */
+export const saveMe = (session: Session, changes: Partial<Settings>) => call(session, '/me', 'PUT', changes) as Promise<Me>;
+
 /** Today's state, streak and message. `variant` changes the wording. */
-export async function fetchToday(connection: Connection, variant = 0): Promise<TodayView> {
-  return (await call(connection, `view?variant=${variant}`, 'GET')).json() as Promise<TodayView>;
+export const fetchToday = (session: Session, variant = 0) =>
+  call(session, `/me/view?variant=${variant}`, 'GET') as Promise<TodayView>;
+
+/** Asks the server to check the three sites now, and returns the new day view. */
+export const checkNow = (session: Session, variant = 0) =>
+  call(session, `/me/check?variant=${variant}`, 'POST') as Promise<TodayView>;
+
+/** Gives the server this phone's push address, or '' to stop reminders. */
+export const setPushAddress = (session: Session, token: string) =>
+  call(session, '/me/push', 'PUT', { token }) as Promise<{ pushReminders: boolean }>;
+
+export async function signOut(session: Session): Promise<void> {
+  // Forget the session on the phone even if the server cannot be reached.
+  await call(session, '/me/signout', 'POST').catch(() => undefined);
+  await forgetSession();
 }
 
-/** Asks the server to check the three sites now, then returns the new day view. */
-export async function checkNow(connection: Connection, variant = 0): Promise<TodayView> {
-  await call(connection, 'check', 'POST');
-  return fetchToday(connection, variant);
+/** Deletes the account and everything stored with it on the server. */
+export async function deleteAccount(session: Session): Promise<void> {
+  await call(session, '/me', 'DELETE');
+  await forgetSession();
+}
+
+/** The phone's time zone, like "Africa/Addis_Ababa", or '' if unknown. */
+export function phoneTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** "HH:MM" with a 24-hour clock, or null. "8:30" becomes "08:30". */
+export function readTime(value: string): string | null {
+  const match = value.trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${String(hours).padStart(2, '0')}:${match[2]}`;
 }
