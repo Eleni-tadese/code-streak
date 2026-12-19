@@ -10,6 +10,15 @@ describe('sign-in', () => {
     expect(validReturnTo('not a url', true)).toBe(false);
   });
 
+  it('accepts the browser extension sign-in window, and nothing that only looks like it', () => {
+    expect(validReturnTo('https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/', false)).toBe(true);
+    expect(validReturnTo('https://0123456789abcdef0123456789abcdef01234567.extensions.allizom.org/', false)).toBe(true);
+    expect(validReturnTo('https://evil.example/abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/', false)).toBe(false);
+    expect(validReturnTo('https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org.evil.example/', false)).toBe(false);
+    expect(validReturnTo('http://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/', false)).toBe(false);
+    expect(validReturnTo('https://xyz.chromiumapp.org/', false)).toBe(false);
+  });
+
   it('makes long random tokens and one-way hashes', async () => {
     const a = randomToken();
     expect(a).toMatch(/^[\w-]{43}$/);

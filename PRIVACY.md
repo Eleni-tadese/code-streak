@@ -14,15 +14,17 @@ This is the same information any visitor sees on those profile pages.
 
 ## What it never asks for
 
-- No passwords, tokens, or logins.
+- No passwords, tokens, or logins. (Signing in to the Code Streak server, described
+  below, is optional and off unless you choose it.)
 - No access to private repositories, private submissions, or your browsing.
 - Requests are sent without your cookies, so the sites treat Code Streak as a signed-out visitor.
 
 ## Where your data goes
 
 - It is stored in your browser's extension storage on your device.
-- It is sent nowhere except the three sites above, to fetch your own public activity.
-- There is no Code Streak server, no analytics, and no advertising.
+- It is sent nowhere except the three sites above, to fetch your own public activity,
+  unless you sign in to the Code Streak server (see "Signing in from the extension").
+- There is no analytics and no advertising.
 
 ## Streak protection
 
@@ -129,6 +131,26 @@ secure storage (Keychain on iPhone, Keystore on Android). It sends the phone's t
 zone, such as "Africa/Addis_Ababa", so reminders come at your local times. It asks
 to send notifications only when you turn reminders on, and turning them off removes
 the push address from the server.
+
+The server also stores your rest days, and the days you sent from the extension (see
+below) that were kept alive by a freeze, a rest day or a repair.
+
+### Signing in from the extension
+
+This is optional. Without it, the extension works as described above and talks to no
+server. If you sign in, in Settings:
+
+- The browser asks you first for two permissions, only at that moment: to open the
+  GitHub sign-in window (`identity`) and to reach the server address you typed.
+- The extension keeps the server address and its sign-in session in the browser's
+  extension storage.
+- It sends the server what it needs for the phone and the boards to show the same
+  streak: your three usernames, goals, GitHub repos you leave out, time zone, rest
+  days, and the days you met your goal or kept alive (with whether by a freeze, a
+  rest day or a repair), for up to the last 400 days. It sends no problem titles,
+  friends, recap or reminder settings.
+- Signing out deletes the session on the server and in the browser. Deleting your
+  account on the phone deletes everything on the server.
 
 It will read the same public activity the extension reads, with no tokens of yours,
 and send nothing to the sites except your usernames. It will not use analytics or

@@ -19,6 +19,11 @@ export function validReturnTo(value: string, allowExpoGo: boolean): boolean {
     return false;
   }
   if (url.protocol === 'codestreak:') return true;
+  // The browser extension's sign-in window (identity.launchWebAuthFlow). The browser hands
+  // this address only to the extension that opened the window; it never loads as a page.
+  if (url.protocol === 'https:' && !url.port && (/^[a-p]{32}\.chromiumapp\.org$/.test(url.hostname) || /^[0-9a-f]{40}\.extensions\.allizom\.org$/.test(url.hostname))) {
+    return true;
+  }
   // Expo Go during development: exp://<computer on the Wi-Fi>:<port>/--/...
   return allowExpoGo && url.protocol === 'exp:';
 }

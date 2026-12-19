@@ -8,15 +8,19 @@ Rules for anyone changing Code Streak, including the future server and phone app
 2. **Read only.** The extension never writes to any site.
 3. **No cookies.** Every request uses `credentials: 'omit'`.
 4. **Smallest permissions.** Host access only to the three sites; no content scripts, no `tabs`, no browsing history.
+   Signing in to the server is optional: its two permissions (`identity` and the one server address
+   the user types) are optional permissions, asked for only when the user clicks Sign in.
 5. **Errors over guesses.** If a site's answer is not in the expected form, show an error. Never show a number that might be wrong. `npm run check:sites` verifies the readers against the live sites.
 6. **No remote code.** Fonts, sounds and scripts ship inside the extension.
 
 ## When a server is added
 
-1. **Store the minimum:** an account id, the three usernames, goals (including left-out repos), a time zone, reminder times, a push-notification address, and per-day counts with whether the goal was met. No problem titles or repository names. Nothing else.
+1. **Store the minimum:** an account id, the three usernames, goals (including left-out repos), a time zone, rest days, reminder times, a push-notification address, per-day counts with whether the goal was met, and kept days (freeze, rest or repair). No problem titles or repository names. Nothing else.
 2. **No passwords of our own.** Sign in with GitHub, asking for no scope at all (public profile id only).
    The sign-in `state` is random, single-use and expires in 10 minutes; the app address it returns to
-   must be on an allow-list. Sessions are random 32-byte tokens stored only as SHA-256 hashes, end
+   must be on an allow-list (the phone app's `codestreak://`, and the browser sign-in window's
+   `https://<extension id>.chromiumapp.org/` or `.extensions.allizom.org/`, which only the extension
+   that opened the window receives). Sessions are random 32-byte tokens stored only as SHA-256 hashes, end
    after 90 days, and are deleted on sign-out and with the account.
 3. **The server reads the same public data** the extension does. It needs no user tokens.
 4. **If a GitHub token is ever needed** (for private contributions): fine-grained, read-only, the user creates and can revoke it, stored encrypted, never sent to the browser or logged.
