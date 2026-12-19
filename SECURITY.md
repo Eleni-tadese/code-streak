@@ -22,6 +22,9 @@ Rules for anyone changing Code Streak, including the future server and phone app
 4. **If a GitHub token is ever needed** (for private contributions): fine-grained, read-only, the user creates and can revoke it, stored encrypted, never sent to the browser or logged.
 5. **Secrets stay out of the repository.** Use environment variables; keep `.env` in `.gitignore`.
 6. **HTTPS only**, rate limits on every endpoint, and input validation on usernames (letters, digits, `-`, `_`).
+   Every request counts against its network address, and sign-in, joining a group, making a group,
+   new invite codes, saving settings and the push address have tighter limits. Addresses are stored
+   only as a keyed hash (the key is the `RATE_LIMIT_KEY` secret), and counts older than a day are deleted.
 7. **Deletion works.** A user can delete their account and all stored data in one step.
 8. **Friends and leaderboards show public activity only**, and a user can leave a group or hide from the global board.
 9. **Before sign-in exists, the server is closed to the internet.** Its user endpoints answer only on

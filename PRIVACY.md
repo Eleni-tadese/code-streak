@@ -103,6 +103,12 @@ If you choose to use it, the server will store only:
   you met your goal, so your streak is the same on every device. Problem titles and
   repository names are not stored.
 
+To stop people from flooding it or guessing invite codes, the server counts requests
+for a short time. It keeps a count for each network address (IP address), but never
+the address itself: only a keyed one-way hash of it, so the address cannot be read
+back. These counts, and the same kind of counts for signed-in accounts, are deleted
+within a day.
+
 For leaderboards, the server also stores:
 
 - a board name you choose (until you choose one, your GitHub username, or your

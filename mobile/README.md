@@ -112,21 +112,26 @@ This needs free accounts at Expo and Firebase. Do it once.
    npx wrangler d1 migrations apply code-streak --remote
    ```
 
-3. Store the GitHub app keys as secrets:
+3. Store the GitHub app keys, and a key for the rate limits, as secrets:
 
    ```bash
    npx wrangler secret put GITHUB_CLIENT_ID
    npx wrangler secret put GITHUB_CLIENT_SECRET
+   npx wrangler secret put RATE_LIMIT_KEY
    ```
 
+   For `RATE_LIMIT_KEY`, paste a long random value, for example the output of
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. It keeps
+   the stored address hashes from being turned back into addresses.
    Do not set `ALLOW_EXPO_GO` or `DEV_PHONE_TOKEN` online.
 4. Deploy: `npx wrangler deploy`.
 5. Build the app with the server built in, so the address field disappears. Cloud builds
    do not see your shell, so store the address in EAS first:
    `eas env:create --name CODE_STREAK_SERVER --value https://... --environment preview`,
    then run `eas build -p android --profile preview`.
-6. Before sharing the app with others, add rate limits to sign-in and check, and update
-   `PRIVACY.md` (the server section says "not live").
+6. Before sharing the app with others, update `PRIVACY.md`: its server section still
+   says "not live". Rate limits are already on (see `server/src/limits.ts`).
+   If a limit is too tight for real use, change its numbers in `RULES` there.
 
 ## Checks
 

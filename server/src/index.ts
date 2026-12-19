@@ -34,6 +34,7 @@ import {
   type GroupResult,
 } from './boards';
 import type { Board } from '../../lib/board';
+import { addressKey, forgetOldCounts, limit, waitText, type RuleName, type Verdict } from './limits';
 import {
   createUser,
   deleteUser,
@@ -63,6 +64,21 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   /** "true" only in development: lets sign-in return to Expo Go (exp://) as well as the app. */
   ALLOW_EXPO_GO?: string;
+  /** Secret key for hashing network addresses in rate limits. `wrangler secret put` when deployed. */
+  RATE_LIMIT_KEY?: string;
+}
+
+/** The answer when a rate limit is reached. */
+function tooMany(verdict: Verdict): Response {
+  const response = json({ error: `Too many requests. Try again in ${waitText(verdict.retryAfter)}.` }, 429);
+  response.headers.set('Retry-After', String(verdict.retryAfter));
+  return response;
+}
+
+/** Counts a request under a rule; returns the 429 answer when over the limit, otherwise null. */
+async function over(db: D1Database, name: RuleName, who: string): Promise<Response | null> {
+  const verdict = await limit(db, name, who);
+  return verdict.allowed ? null : tooMany(verdict);
 }
 
 /** Sends the browser on to another address. */
@@ -157,6 +173,8 @@ async function boardRoute(db: D1Database, userId: string, action: string, method
   if (action === 'groups') {
     if (method === 'GET') return json({ groups: await listGroups(db, userId) });
     if (method === 'POST') {
+      const blocked = await over(db, 'createGroup', userId);
+      if (blocked) return blocked;
       const name = readGroupName(((await readJson(request)) as { name?: unknown } | undefined)?.name);
       if (!name) return json({ error: 'Give the group a name of 1 to 40 letters, digits and spaces' }, 400);
       return groupAnswer(await createGroup(db, userId, name));
@@ -164,6 +182,9 @@ async function boardRoute(db: D1Database, userId: string, action: string, method
     return json({ error: 'Method not allowed' }, 405);
   }
   if (action === 'groups/join' && method === 'POST') {
+    // Every try counts, right or wrong, so invite codes cannot be guessed.
+    const blocked = await over(db, 'join', userId);
+    if (blocked) return blocked;
     const code = readInviteCode(((await readJson(request)) as { code?: unknown } | undefined)?.code);
     if (!code) return json({ error: 'An invite code has 10 letters and digits' }, 400);
     return groupAnswer(await joinGroup(db, userId, code));
@@ -180,6 +201,8 @@ async function boardRoute(db: D1Database, userId: string, action: string, method
     return json({ error: 'Method not allowed' }, 405);
   }
   if (part === 'code' && method === 'POST') {
+    const blocked = await over(db, 'newCode', userId);
+    if (blocked) return blocked;
     const group = await replaceCode(db, userId, groupId);
     return group ? json(group) : json({ error: 'Only the person who made the group can do this' }, 403);
   }
@@ -196,12 +219,25 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const { pathname } = url;
   const method = request.method;
 
+  // Every request counts against its network address (stored only as a keyed hash).
+  const address = await addressKey(request, env.RATE_LIMIT_KEY);
+  const flooded = await over(env.DB, 'any', address);
+  if (flooded) return flooded;
+
   if (pathname === '/' || pathname === '/health') {
     if (method !== 'GET') return json({ error: 'Method not allowed' }, 405);
     return json({ service: 'code-streak-server', version: VERSION, ok: true });
   }
 
   // Sign-in with GitHub: the phone opens /auth/github/start in a browser and comes back with a session.
+  if ((pathname === '/auth/github/start' || pathname === '/auth/github/callback') && method === 'GET') {
+    const verdict = await limit(env.DB, 'signIn', address);
+    if (!verdict.allowed) {
+      const response = signInError(`too many sign-ins from this network. Wait ${waitText(verdict.retryAfter)}`, 429);
+      response.headers.set('Retry-After', String(verdict.retryAfter));
+      return response;
+    }
+  }
   if (pathname === '/auth/github/start' && method === 'GET') {
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return signInError('the server has no GitHub app set up', 503);
     const returnTo = url.searchParams.get('return_to') ?? '';
@@ -227,14 +263,15 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // The signed-in user's own data. Every route here needs a session.
   if (pathname === '/me' || pathname.startsWith('/me/')) {
     const userId = await sessionUser(env.DB, request);
-    if (!userId) return json({ error: 'Sign in first' }, 401);
-    const user = await getUser(env.DB, userId);
-    if (!user) return json({ error: 'Sign in first' }, 401);
+    const user = userId ? await getUser(env.DB, userId) : null;
+    if (!user) return (await over(env.DB, 'badSession', address)) ?? json({ error: 'Sign in first' }, 401);
     const action = pathname.slice('/me/'.length);
 
     if (pathname === '/me') {
       if (method === 'GET') return json(publicUser(user));
       if (method === 'PUT') {
+        const blocked = await over(env.DB, 'saveSettings', user.id);
+        if (blocked) return blocked;
         // The phone may send only what changed; the rest keeps its saved value.
         const body = await readJson(request);
         if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -275,6 +312,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return json(todayView(user, days, Number(url.searchParams.get('variant')) || 0));
     }
     if (action === 'push' && method === 'PUT') {
+      const blocked = await over(env.DB, 'push', user.id);
+      if (blocked) return blocked;
       const token = ((await readJson(request)) as { token?: unknown } | undefined)?.token;
       if (token !== '' && !validPushToken(token)) return json({ error: 'Invalid push address' }, 400);
       await setPushToken(env.DB, user.id, token as string);
@@ -358,7 +397,8 @@ export default {
       (async () => {
         // Reminders first: they are tied to a time, the routine checks are not.
         const reminded = await remindDueUsers(env.DB);
-        const checked = await checkDueUsers(env.DB, (limit, before) => listDueUsers(env.DB, limit, before));
+        const checked = await checkDueUsers(env.DB, (count, before) => listDueUsers(env.DB, count, before));
+        await forgetOldCounts(env.DB);
         console.log(`Sent ${reminded} reminder(s), checked ${checked} user(s)`);
       })(),
     );
