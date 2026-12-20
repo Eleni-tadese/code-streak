@@ -32,6 +32,9 @@ say the work was done.
   had any activity. The list stays in the browser.
 - **Backup.** Settings, goal-met days and friends can be saved to a file and
   restored, so reinstalling never loses a streak.
+- **Optional server and phone app.** Sign in with GitHub (no permissions asked)
+  to get reminders on the phone, one streak across devices, and group or global
+  boards. Built and tested locally; not online yet.
 
 <img src="docs/popup.png" alt="The toolbar popup showing what is left today" width="320">
 
@@ -39,9 +42,9 @@ say the work was done.
 
 Code Streak needs only usernames.
 
-- No passwords, no tokens, no login.
+- No passwords, no tokens, and no login unless you choose the optional server.
 - Every request is sent without cookies, so the sites see a signed-out visitor.
-- No server, no analytics. Everything is stored in the browser.
+- No analytics. Without sign-in, everything is stored in the browser.
 - Friends are read from the same public pages, and are not told or sent anything.
 - Host access to the three sites only. No content scripts, no browsing history.
 
@@ -111,7 +114,9 @@ lib/friends.ts             Friends and their public activity
 lib/backup.ts              Backup files: save, check and restore
 lib/*.test.ts              Tests
 entrypoints/background.ts  Scheduled checks, badge and reminders
-components/                Dashboard, consistency map, friends and popup
+components/                Dashboard, consistency map, friends, boards and popup
+server/                    Optional server on Cloudflare Workers and D1
+mobile/                    Expo phone app (Android and iPhone)
 scripts/                   Site check, icon and chime generators
 ```
 
@@ -119,5 +124,5 @@ scripts/                   Site check, icon and chime generators
 
 - Publish on the Microsoft Edge Add-ons store.
 - Confirm the Firefox build in a real browser.
-- A small backend and a phone app, so reminders reach me away from the PC.
-- Leaderboards.
+- Put the server online on Cloudflare (built and tested locally).
+- Test the phone app on a real Android phone.
