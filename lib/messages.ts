@@ -99,14 +99,17 @@ const BANK: Bank = {
     gentle: [
       { title: 'You showed up today', body: 'Day {streak} is locked in. Rest well.' },
       { title: 'Done for today', body: 'That is {days} in a row. Tomorrow builds on today.' },
+      { title: 'Quietly done', body: 'Day {streak} is kept. Small daily steps add up.' },
     ],
     direct: [
       { title: 'Day {streak}, done', body: 'Goal met. See you tomorrow.' },
       { title: 'Locked in', body: '{days} in a row. Same time tomorrow.' },
+      { title: 'Goal met', body: 'Day {streak} counted. Nothing left for today.' },
     ],
     tough: [
       { title: 'That is how it is done', body: 'Day {streak}. Now do it again tomorrow.' },
       { title: 'Good. Again tomorrow.', body: '{days} in a row. Consistency is the only thing that counts.' },
+      { title: 'One more day banked', body: '{days} in a row. Do not let tomorrow be the day it breaks.' },
     ],
   },
   milestone: {
