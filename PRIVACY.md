@@ -52,6 +52,21 @@ your answers on the recap's quick check (which problems you remember and which y
 want to solve again).
 Older days are deleted. The recap is built on your device and sent nowhere.
 
+## Next to solve
+
+Once a day, and when you choose another topic, Code Streak looks for problems you have
+not solved yet. It reads public data only, with no login and without cookies:
+
+- LeetCode: how many problems you have solved in each topic, your 20 latest solved
+  problems, the public problem list for one topic, and the daily challenge.
+- Codeforces: your submission history and the public problem list for one topic.
+
+It stores in your browser only: the topic you chose, the suggested problems, how many
+problems you have solved in each topic, the names of LeetCode problems it has seen you
+solve (LeetCode shows only the latest 20, so this list grows over time), and the
+problems you marked as already solved. None of this is sent anywhere, and it is not
+part of the optional server sync.
+
 ## Friends
 
 You can add friends by their usernames to see their progress next to yours.
