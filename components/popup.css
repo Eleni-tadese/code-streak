@@ -111,3 +111,15 @@ body:has(.popup) {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* The suggested problem behind the "Solve" button. */
+.next-problem {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.next-problem span {
+  color: var(--muted);
+}

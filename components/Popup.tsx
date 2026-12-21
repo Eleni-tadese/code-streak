@@ -11,7 +11,9 @@ import {
   type SiteKey,
   type Snapshot,
 } from '@/lib/core';
+import { currentPick } from '@/lib/path-build';
 import { todayMessage, todayView } from '@/lib/view';
+import { level, usePath } from './NextToSolve';
 import '@fontsource/crimson-pro/latin-600.css';
 import '@fontsource/lato/latin-400.css';
 import '@fontsource/lato/latin-700.css';
@@ -37,6 +39,8 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
     requestRefresh();
     return () => browser.storage.onChanged.removeListener(load);
   }, []);
+
+  const path = usePath(snapshot?.settings);
 
   if (!snapshot) return null;
   const { settings, progress } = snapshot;
@@ -78,6 +82,11 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
   const done = isDone(progress, settings);
   const left = rows.reduce((sum, row) => sum + Math.max(row.goal - row.count, 0), 0);
   const next = done ? undefined : rows.find((row) => row.count < row.goal);
+  const site = next?.key;
+  const pick =
+    path && (site === 'lc' || site === 'cf')
+      ? currentPick(path, site, site === 'lc' ? settings.leetcode : settings.codeforces)
+      : null;
   const now = new Date();
   const view = todayView(snapshot, now);
   const words = todayMessage(snapshot, view, now.getDate(), now);
@@ -131,8 +140,13 @@ export function Popup({ reminder = false }: { reminder?: boolean }) {
         ))}
       </div>
 
+      {pick && (
+        <p className="next-problem">
+          {pick.title} <span>· {pick.why}, {level(pick)}</span>
+        </p>
+      )}
       {next ? (
-        <a className="btn solid" href={next.link} target="_blank" rel="noreferrer">
+        <a className="btn solid" href={pick?.url ?? next.link} target="_blank" rel="noreferrer">
           {next.key === 'gh' ? 'Open GitHub →' : `Solve on ${next.name} →`}
         </a>
       ) : (

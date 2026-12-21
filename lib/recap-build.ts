@@ -29,11 +29,11 @@ import {
 import { addDays, currentStreak } from './streak';
 
 /** Codeforces asks for at most one request every 2 seconds. */
-const CODEFORCES_GAP_MS = 2100;
+export const CODEFORCES_GAP_MS = 2100;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function leetCodeQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+export async function leetCodeQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await fetch('https://leetcode.com/graphql', {
     method: 'POST',
     credentials: 'omit',
@@ -46,7 +46,7 @@ async function leetCodeQuery<T>(query: string, variables: Record<string, unknown
   return json.data as T;
 }
 
-async function codeforces<T>(path: string): Promise<T> {
+export async function codeforces<T>(path: string): Promise<T> {
   const response = await fetch(`https://codeforces.com/api/${path}`, { credentials: 'omit' });
   const json = await response.json().catch(() => null);
   if (json?.status !== 'OK') throw new Error(json?.comment ?? `Codeforces answered ${response.status}`);
@@ -94,6 +94,7 @@ async function leetCodePart(username: string, journal: Journal, end: string, ski
     recentAcSubmissionList: { title: string; titleSlug: string; timestamp: string }[] | null;
     matchedUser: { tagProblemCounts: Record<string, { tagName: string; tagSlug: string; problemsSolved: number }[]> } | null;
     activeDailyCodingChallengeQuestion: {
+      date: string;
       question: { title: string; titleSlug: string; difficulty: Difficulty; isPaidOnly: boolean };
     } | null;
   }>(
@@ -102,7 +103,7 @@ async function leetCodePart(username: string, journal: Journal, end: string, ski
       matchedUser(username:$u){tagProblemCounts{
         advanced{tagName tagSlug problemsSolved} intermediate{tagName tagSlug problemsSolved} fundamental{tagName tagSlug problemsSolved}
       }}
-      activeDailyCodingChallengeQuestion{question{title titleSlug difficulty isPaidOnly}}
+      activeDailyCodingChallengeQuestion{date question{title titleSlug difficulty isPaidOnly}}
     }`,
     { u: username },
   );
@@ -182,7 +183,7 @@ async function leetCodePart(username: string, journal: Journal, end: string, ski
       title: daily.title,
       url: `https://leetcode.com/problems/${daily.titleSlug}/`,
       difficulty: daily.difficulty,
-      why: "LeetCode's daily challenge for today",
+      why: `LeetCode's daily challenge of ${data.activeDailyCodingChallengeQuestion!.date}`,
     });
   }
 

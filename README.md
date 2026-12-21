@@ -27,6 +27,8 @@ say the work was done.
 - **Dashboard.** Site cards, the goal streak, the last seven days, and a
   12-month consistency map with a tab for each site.
 - **Toolbar popup.** One glance shows what is left today.
+- **Next to solve.** One unsolved LeetCode and Codeforces problem at my level.
+  Topics go in order from basic to advanced, or I choose one myself.
 - **Friends, with no server.** Add friends by username to see their day next to
   mine: today's problems and commits on each site, and which of the last 7 days
   had any activity. The list stays in the browser.

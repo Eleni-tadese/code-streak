@@ -23,6 +23,7 @@ import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/strea
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
 import { Consistency } from './Consistency';
 import { Friends } from './Friends';
+import { NextToSolve } from './NextToSolve';
 import { ServerBoards } from './ServerBoards';
 import '@fontsource/crimson-pro/latin-600.css';
 import '@fontsource/lato/latin-400.css';
@@ -159,6 +160,7 @@ export function App() {
             <StreakCard snapshot={snapshot} view={view} />
           </section>
 
+          <NextToSolve settings={settings} />
           <Consistency activity={activity} settings={settings} />
           <Friends snapshot={snapshot} />
           <ServerBoards />

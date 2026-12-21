@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { syncAccount } from '@/lib/account';
+import { refreshPath } from '@/lib/path-build';
 import {
   SITE_KEYS,
   clampMinutes,
@@ -76,6 +77,8 @@ export default defineBackground(() => {
         .then(sendResponse, () => sendResponse(null));
       return true;
     }
+    // The dashboard asks for suggestions, for example after another topic was chosen.
+    if (message?.type === 'build-path') void makePath();
     // Lets a page find out whether this background script is as new as the page itself.
     if (message?.type === 'build') sendResponse(__BUILD__);
   });
@@ -193,10 +196,34 @@ async function checkNow(): Promise<Snapshot> {
   await retryIfOffline(snapshot);
   if (done) await celebrateOnce(snapshot);
   else await forgetCelebration();
-  if (isConfigured(snapshot.settings)) void makeRecap(snapshot, true);
+  // One after the other, so Codeforces is not asked by both at once.
+  if (isConfigured(snapshot.settings)) void makeRecap(snapshot, true).then(makePath);
   // Signed in to the server (optional): send what changed, so the phone shows the same streak.
   void syncAccount({ ...snapshot, today: dayKey() }).catch((error) => console.warn('Could not sync', error));
   return snapshot;
+}
+
+// "Next to solve" is read by one run at a time. A request during a run (another
+// topic was chosen) starts one more run when it ends.
+let pathRun: Promise<void> | null = null;
+let pathAgain = false;
+
+function makePath(): Promise<void> {
+  if (pathRun) {
+    pathAgain = true;
+    return pathRun;
+  }
+  pathRun = loadSnapshot()
+    .then(({ settings }) => refreshPath(settings))
+    .catch((error) => console.warn('Could not find the next problems', error))
+    .finally(() => {
+      pathRun = null;
+      if (pathAgain) {
+        pathAgain = false;
+        void makePath();
+      }
+    });
+  return pathRun;
 }
 
 /**
@@ -293,7 +320,7 @@ async function openReminderWindow(): Promise<void> {
   try {
     await closeReminderWindow();
     const width = 340;
-    const height = 430;
+    const height = 470;
     const position: { left?: number; top?: number } = {};
     const current = await browser.windows.getLastFocused().catch(() => null);
     if (current?.left != null && current.top != null && current.width) {
