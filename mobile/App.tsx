@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { Text, View } from 'react-native';
 import { SignIn } from './src/SignIn';
 import { Settings } from './src/Settings';
 import { Today } from './src/Today';
 import { Boards } from './src/Boards';
 import {
+  BUILT_IN_SERVER,
   SignedOut,
   forgetSession,
   getMe,
   loadSession,
   phoneTimeZone,
+  returnAddress,
   saveMe,
   saveSession,
+  tokenFrom,
   type Me,
   type Session,
 } from './src/api';
@@ -56,7 +60,20 @@ export default function App() {
   );
 
   useEffect(() => {
-    void loadSession().then((saved) => {
+    void loadSession().then(async (saved) => {
+      // If Android closed the app while GitHub was open, the app starts again from the
+      // return address, which still carries the new session.
+      if (!saved && BUILT_IN_SERVER) {
+        const opened = await Linking.getInitialURL().catch(() => null);
+        const token = opened?.startsWith(returnAddress()) ? tokenFrom(opened) : null;
+        if (token) {
+          const next = { server: BUILT_IN_SERVER, token };
+          await saveSession(next);
+          setSession(next);
+          setLoaded(true);
+          return void loadMe(next, true);
+        }
+      }
       setSession(saved);
       setLoaded(true);
       if (saved) void loadMe(saved, false);

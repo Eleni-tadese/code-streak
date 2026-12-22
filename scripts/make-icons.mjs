@@ -1,5 +1,6 @@
-// Draws the extension icon (an amber flame on an ink tile) and writes it as
-// PNG files in public/icon. No image libraries needed.
+// Draws the Code Streak icon (an amber flame on an ink tile) and writes it as
+// PNG files: public/icon for the extension, mobile/assets for the phone app.
+// No image libraries needed.
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -69,7 +70,24 @@ function sample(x, y) {
   return INK;
 }
 
-function drawIcon(size) {
+/** The flame alone: `shrink` sets its size around the middle, `core` the colour inside. */
+function flameOnly(shrink, core = PAPER, outer = () => flame) {
+  return (x, y) => {
+    const fx = (x - 0.5) / shrink + 0.5;
+    const fy = (y - 0.5) / shrink + 0.5;
+    if (inFlame(fx, fy + 0.06, 0.48)) return core;
+    if (inFlame(fx, fy, 1)) return outer();
+    return null;
+  };
+}
+
+/** A square with no rounded corners, filled with `background`, with the flame on top. */
+function square(shrink, background) {
+  const draw = flameOnly(shrink);
+  return (x, y) => draw(x, y) ?? background;
+}
+
+function drawIcon(size, pick = sample) {
   const raw = Buffer.alloc(size * (size * 4 + 1));
   const grid = 4; // sub-samples per pixel edge, for smooth edges
 
@@ -83,7 +101,7 @@ function drawIcon(size) {
       let hits = 0;
       for (let sy = 0; sy < grid; sy++) {
         for (let sx = 0; sx < grid; sx++) {
-          const color = sample((x + (sx + 0.5) / grid) / size, (y + (sy + 0.5) / grid) / size);
+          const color = pick((x + (sx + 0.5) / grid) / size, (y + (sy + 0.5) / grid) / size);
           if (!color) continue;
           r += color[0];
           g += color[1];
@@ -126,4 +144,16 @@ for (const [name, color] of Object.entries(MOODS)) {
   for (const size of [16, 32]) writeFileSync(`public/icon/mood/${name}-${size}.png`, drawIcon(size));
 }
 flame = AMBER;
-console.log('Icons written to public/icon');
+
+// The phone app. Android cuts its own shape out of the icon, so these are full squares,
+// and the adaptive foreground keeps the flame inside the middle part that is always shown.
+const app = 'mobile/assets';
+writeFileSync(`${app}/icon.png`, drawIcon(1024, square(0.8, INK)));
+writeFileSync(`${app}/android-icon-background.png`, drawIcon(512, () => INK));
+writeFileSync(`${app}/android-icon-foreground.png`, drawIcon(512, flameOnly(0.6)));
+writeFileSync(`${app}/android-icon-monochrome.png`, drawIcon(432, flameOnly(0.6, null, () => [255, 255, 255])));
+writeFileSync(`${app}/splash-icon.png`, drawIcon(1024));
+writeFileSync(`${app}/favicon.png`, drawIcon(48));
+// The flame shown at the top of the first screen.
+writeFileSync(`${app}/flame.png`, drawIcon(192, flameOnly(1.3)));
+console.log('Icons written to public/icon and mobile/assets');

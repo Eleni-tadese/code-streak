@@ -89,19 +89,38 @@ export function tokenFrom(url: string): string | null {
   return token ?? null;
 }
 
+/** Where the server sends the browser back to: codestreak://auth, or exp://... in Expo Go. */
+export function returnAddress(): string {
+  return Linking.createURL('auth');
+}
+
 /**
  * Opens GitHub sign-in in the browser. The server sends the browser back to the
  * app with "#token=..." at the end. Returns null if the person closed the page.
  */
 export async function signIn(server: string): Promise<Session | null> {
-  // codestreak://auth in the installed app, exp://<computer>:8081/--/auth in Expo Go.
-  const back = Linking.createURL('auth');
+  const back = returnAddress();
   const start = `${server}/auth/github/start?return_to=${encodeURIComponent(back)}`;
-  const result = await WebBrowser.openAuthSessionAsync(start, back);
-  if (result.type !== 'success') return null;
-  const token = tokenFrom(result.url);
-  if (!token) throw new Error('Sign-in did not finish. Try again.');
-  return { server, token };
+  // On some Android phones the browser reports "closed" although the app was opened
+  // with the token, so the app also listens for that address itself.
+  let opened: string | null = null;
+  const sub = Linking.addEventListener('url', ({ url }) => {
+    if (url.startsWith(back)) opened = url;
+  });
+  try {
+    const result = await WebBrowser.openAuthSessionAsync(start, back);
+    let url = result.type === 'success' ? result.url : opened;
+    if (!url) {
+      await new Promise((done) => setTimeout(done, 1500));
+      url = opened;
+    }
+    if (!url) return null;
+    const token = tokenFrom(url);
+    if (!token) throw new Error('Sign-in did not finish. Try again.');
+    return { server, token };
+  } finally {
+    sub.remove();
+  }
 }
 
 async function call(session: Session, path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<unknown> {

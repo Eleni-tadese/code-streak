@@ -112,7 +112,7 @@ export function Today({
   );
 }
 
-function SiteRow({ site, count, goal }: { site: Site; count: number; goal: number }) {
+export function SiteRow({ site, count, goal }: { site: Site; count: number; goal: number }) {
   // One square per problem of the goal, like the popup; a large goal becomes one bar.
   const squares = goal <= 6 ? goal : 1;
   const filled = goal <= 6 ? Math.min(count, goal) : count >= goal ? 1 : 0;
