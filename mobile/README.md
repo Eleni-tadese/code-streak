@@ -95,9 +95,8 @@ This needs free accounts at Expo and Firebase. Do it once.
    is still open.
 8. Turn on airplane mode. At the reminder time the phone still shows the reminder:
    reminders are scheduled on the phone for the next 7 days, so they need no internet.
-9. Turn the internet back on and meet the goal. When the app is opened, or when the
-   phone runs its background refresh (Android decides when, usually every 15 to 60
-   minutes), today's remaining reminders are dropped.
+9. Turn the internet back on and meet the goal. When the app is opened (or a
+   reminder is tapped), today's remaining reminders are dropped.
 
 Firebase is only needed by older builds, which had the server send reminders.
 

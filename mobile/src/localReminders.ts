@@ -2,22 +2,17 @@
  * Reminders scheduled on the phone itself, so they come even without internet.
  *
  * The phone schedules one notification per reminder time for the next 7 days.
- * Whenever it learns about today (the app opens, a check, or the background task
- * while online), it schedules them again: today's are left out once the goal is
+ * Whenever it learns about today (the app opens or comes back, or a check), it
+ * schedules them again: today's are left out once the goal is
  * met or it is a rest day. Offline, the last plan stays and still fires.
  */
-import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
-import * as TaskManager from 'expo-task-manager';
-import { fetchToday, getMe, loadSession, type Session } from './api';
+import { fetchToday, getMe, type Session } from './api';
 import { ID_PREFIX, planReminders, type PlannedReminder, type Repeat } from './reminderPlan';
 
 const ON_KEY = 'code-streak-local-reminders';
 const REPEAT_KEY = 'code-streak-reminder-repeat';
-const TASK = 'code-streak-reminder-refresh';
-/** Asked of Android; it decides the real timing (at least 15 minutes). */
-const REFRESH_MINUTES = 30;
 
 export async function remindersOn(): Promise<boolean> {
   return (await SecureStore.getItemAsync(ON_KEY)) === '1';
@@ -77,21 +72,9 @@ export async function refreshReminders(session: Session | null): Promise<void> {
 export async function setRemindersOn(on: boolean, session: Session | null): Promise<void> {
   if (on) {
     await SecureStore.setItemAsync(ON_KEY, '1');
-    await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: REFRESH_MINUTES }).catch(() => undefined);
     await refreshReminders(session);
   } else {
     await SecureStore.deleteItemAsync(ON_KEY);
-    await BackgroundTask.unregisterTaskAsync(TASK).catch(() => undefined);
     await cancelAll();
   }
 }
-
-// Runs in the background while the app is closed, when Android allows it.
-TaskManager.defineTask(TASK, async () => {
-  try {
-    await refreshReminders(await loadSession());
-    return BackgroundTask.BackgroundTaskResult.Success;
-  } catch {
-    return BackgroundTask.BackgroundTaskResult.Failed;
-  }
-});

@@ -149,11 +149,10 @@ zone, such as "Africa/Addis_Ababa", so reminders come at your local times. It as
 to send notifications only when you turn reminders on.
 
 Reminders are scheduled on the phone itself, for your reminder times over the next
-7 days, so they come even without internet. While the phone is online, the app asks
-the server about today in the background (as often as the phone allows, usually every
-15 to 60 minutes) and drops today's remaining reminders once the goal is met. If the
-phone stays offline, it cannot know, so a reminder may come after you finished on
-another device. The phone keeps only whether reminders are on and, if you chose
+7 days, so they come even without internet. Each time the app is opened (or a
+reminder is tapped) while online, it asks the server about today and drops today's
+remaining reminders once the goal is met. Until then the phone cannot know, so a
+reminder may come after you finished on another device. The phone keeps only whether reminders are on and, if you chose
 "Also remind me every", how often and between which times, next to the sign-in
 session; these two settings never go to the server. Turning reminders off cancels every scheduled one.
 
