@@ -115,7 +115,8 @@ Run these in `server/`. The free Workers plan covers the server, the database an
    `https://code-streak-server.<name>.workers.dev`. Sign-in does not work yet.
 5. Make a second GitHub OAuth app (keep the local one for testing), with:
    - **Homepage URL:** the address from step 4
-   - **Authorization callback URL:** the address + `/auth/github/callback`
+   - **Redirect URI** (GitHub used to call it Authorization callback URL): the address +
+     `/auth/github/callback`
    Then make a client secret.
 6. Store the keys as secrets (each command asks you to paste the value):
 
@@ -139,8 +140,7 @@ Run these in `server/`. The free Workers plan covers the server, the database an
    Cloud builds do not see your shell, so store the address in EAS first:
    `eas env:create --name CODE_STREAK_SERVER --value https://... --environment preview`,
    then run `eas build -p android --profile preview`.
-9. Before sharing the app or the extension's sign-in with others, update `PRIVACY.md`:
-   its server section still says "not live". Rate limits are already on (see
+9. Rate limits are already on (see
    `server/src/limits.ts`). If a limit is too tight for real use, change its numbers in
    `RULES` there.
 
