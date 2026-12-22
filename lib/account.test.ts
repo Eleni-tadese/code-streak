@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanServer, historyPayload, originPattern, settingsPayload, tokenFrom } from './account';
+import { DEFAULT_SERVER, cleanServer, historyPayload, settingsPayload, tokenFrom } from './account';
 import { DEFAULT_SETTINGS } from './core';
 
 describe('sign-in to the server', () => {
@@ -11,8 +11,9 @@ describe('sign-in to the server', () => {
     expect(cleanServer('example.com')).toBeNull();
   });
 
-  it('asks permission for that one server only', () => {
-    expect(originPattern('http://192.168.1.20:8787')).toBe('http://192.168.1.20:8787/*');
+  it('fills in a server address that is accepted as it is', () => {
+    expect(cleanServer(DEFAULT_SERVER)).toBe(DEFAULT_SERVER);
+    expect(DEFAULT_SERVER.startsWith('https://')).toBe(true);
   });
 
   it('reads the session token from the end of the sign-in address', () => {

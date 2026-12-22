@@ -11,9 +11,9 @@
     {
       "binding": "DB",
       "database_name": "code-streak",
-      // Placeholder for local use. The real id is filled in when the database is
-      // created on Cloudflare, at deploy time.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // The online database. Its id is not a secret; local development uses its own
+      // copy on this computer.
+      "database_id": "7e5a3f47-b0bc-4352-9a50-7af2c1c33be4",
       "migrations_dir": "migrations"
     }
   ]

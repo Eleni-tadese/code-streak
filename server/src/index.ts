@@ -85,8 +85,9 @@ function redirect(location: string): Response {
   return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
 }
 
-/** A plain page for sign-in problems, shown in the phone's browser. */
+/** A plain page for sign-in problems, shown in the phone's browser. The log gets the same words. */
 function signInError(text: string, status = 400): Response {
+  console.warn(`Sign-in refused: ${text}`);
   return new Response(`Sign-in did not work: ${text}. Close this page and try again.`, {
     status,
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -213,6 +214,32 @@ async function boardRoute(db: D1Database, userId: string, action: string, method
   return json({ error: 'Not found' }, 404);
 }
 
+/**
+ * Lets pages of a browser extension read the answers, so the extension needs no
+ * permission for the server's address. Websites are not let in. This opens nothing
+ * by itself: there are no cookies, and every private route still needs a session.
+ */
+export function withCors(request: Request, response: Response): Response {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!/^(chrome|moz)-extension:\/\/[\w-]+$/.test(origin)) return response;
+  const open = new Response(response.body, response);
+  open.headers.set('Access-Control-Allow-Origin', origin);
+  open.headers.set('Access-Control-Expose-Headers', 'Retry-After');
+  open.headers.append('Vary', 'Origin');
+  return open;
+}
+
+/** The question a browser asks before a request with a session or a JSON body. */
+export function preflight(request: Request): Response {
+  const response = withCors(request, new Response(null, { status: 204 }));
+  if (response.headers.has('Access-Control-Allow-Origin')) {
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
+    response.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    response.headers.set('Access-Control-Max-Age', '86400');
+  }
+  return response;
+}
+
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -248,7 +275,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const returnTo = await takeState(env.DB, url.searchParams.get('state') ?? '');
     if (!returnTo) return signInError('the sign-in link expired');
     const code = url.searchParams.get('code');
-    if (!code || code.length > 100) return signInError('GitHub sent no code');
+    // GitHub says why when it sends no code, for example access_denied.
+    if (!code) return signInError(`GitHub sent no code (${(url.searchParams.get('error') ?? 'no reason').replace(/[^\w ]/g, '').slice(0, 60)})`);
+    if (code.length > 1000) return signInError('GitHub sent an unexpected code');
     try {
       const account = await readGitHubAccount(code, env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET, `${url.origin}/auth/github/callback`);
       const userId = await userForGitHub(env.DB, account, 'UTC');
@@ -387,11 +416,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request, env) {
+    if (request.method === 'OPTIONS') return preflight(request);
     try {
-      return await handle(request, env);
+      return withCors(request, await handle(request, env));
     } catch (error) {
       console.error(error);
-      return json({ error: 'Something went wrong' }, 500);
+      return withCors(request, json({ error: 'Something went wrong' }, 500));
     }
   },
 

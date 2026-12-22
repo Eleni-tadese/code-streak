@@ -17,7 +17,7 @@ import {
   type Solved,
 } from '@/lib/core';
 import { backupFileName, makeBackup, readBackup, restoreBackup } from '@/lib/backup';
-import { cleanServer, loadAccount, signIn, signOut, type Account } from '@/lib/account';
+import { DEFAULT_SERVER, cleanServer, loadAccount, signIn, signOut, type Account } from '@/lib/account';
 import { RECAP_DAYS } from '@/lib/recap';
 import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/streak';
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
@@ -557,7 +557,7 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
  */
 function AccountRow() {
   const [account, setAccount] = useState<Account | null>(null);
-  const [server, setServer] = useState('https://');
+  const [server, setServer] = useState(DEFAULT_SERVER);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -639,9 +639,8 @@ function AccountRow() {
       ) : (
         <>
           <p className="form-note">
-            Sign in to a Code Streak server to get reminders on your phone and join group boards. The browser will
-            ask for two permissions first: the GitHub sign-in window and this server address. GitHub shares only
-            your username and account number.
+            Sign in to a Code Streak server to get reminders on your phone and join group boards. GitHub
+            asks you to confirm once, and shares only your username and account number.
           </p>
           <label className="wide">
             <span className="label">Server address</span>

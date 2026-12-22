@@ -3,7 +3,7 @@
  * dashboard. Used only while the user is signed in (see lib/account.ts).
  */
 import { browser } from 'wxt/browser';
-import { call, loadAccount, originPattern, SignedOut, type Account } from './account';
+import { call, loadAccount, SignedOut, type Account } from './account';
 import type { Board } from './board';
 
 export interface Group {
@@ -52,7 +52,7 @@ async function withAccount<T>(work: (account: Account) => Promise<T>): Promise<T
   } catch (error) {
     if (error instanceof SignedOut) {
       await browser.storage.local.remove('account');
-      await browser.permissions.remove({ permissions: ['identity'], origins: [originPattern(account.server)] }).catch(() => false);
+      await browser.permissions.remove({ permissions: ['identity'] }).catch(() => false);
     }
     throw error;
   }

@@ -22,6 +22,9 @@ export interface Account {
   problem: string;
 }
 
+/** Filled in on the sign-in form; nothing is sent there before the user signs in. */
+export const DEFAULT_SERVER = 'https://code-streak-server.elenitade1221.workers.dev';
+
 /** The server accepts this many past days. */
 export const HISTORY_DAYS = 400;
 
@@ -29,11 +32,6 @@ export const HISTORY_DAYS = 400;
 export function cleanServer(value: string): string | null {
   const trimmed = value.trim().replace(/\/+$/, '');
   return /^https?:\/\/[\w.-]+(:\d+)?$/.test(trimmed) ? trimmed : null;
-}
-
-/** The permission pattern for one server, like https://example.com/* */
-export function originPattern(server: string): string {
-  return `${new URL(server).origin}/*`;
 }
 
 /** The session token at the end of the address the server sends the sign-in window to. */
@@ -116,12 +114,12 @@ export async function call(account: Pick<Account, 'server' | 'token'>, path: str
 }
 
 /**
- * Asks for the two optional permissions, opens the GitHub sign-in window, and
- * keeps the session. Must run from a click: the browser asks for permissions only then.
+ * Turns on the browser's sign-in window, opens GitHub in it, and keeps the
+ * session. Must run from a click: the browser allows optional permissions only then.
  */
 export async function signIn(server: string): Promise<Account> {
-  const granted = await browser.permissions.request({ permissions: ['identity'], origins: [originPattern(server)] });
-  if (!granted) throw new Error('Sign-in needs the two permissions the browser asked for.');
+  const granted = await browser.permissions.request({ permissions: ['identity'] });
+  if (!granted) throw new Error('Sign-in needs the browser\'s sign-in window.');
 
   // https://<extension id>.chromiumapp.org/ : the browser gives this address back only to this extension.
   const back = browser.identity.getRedirectURL();
@@ -149,13 +147,13 @@ export async function signIn(server: string): Promise<Account> {
   return account;
 }
 
-/** Ends the session on the server (if it can be reached) and forgets it here, with its permissions. */
+/** Ends the session on the server (if it can be reached) and forgets it here, with its permission. */
 export async function signOut(): Promise<void> {
   const account = await loadAccount();
   if (!account) return;
   await call(account, '/me/signout', 'POST').catch(() => undefined);
   await browser.storage.local.remove('account');
-  await browser.permissions.remove({ permissions: ['identity'], origins: [originPattern(account.server)] }).catch(() => false);
+  await browser.permissions.remove({ permissions: ['identity'] }).catch(() => false);
 }
 
 /**
@@ -189,7 +187,7 @@ export async function syncAccount(
   } catch (error) {
     if (error instanceof SignedOut) {
       await browser.storage.local.remove('account');
-      await browser.permissions.remove({ permissions: ['identity'], origins: [originPattern(account.server)] }).catch(() => false);
+      await browser.permissions.remove({ permissions: ['identity'] }).catch(() => false);
       return null;
     }
     next.problem = (error as Error).message;

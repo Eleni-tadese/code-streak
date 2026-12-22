@@ -96,14 +96,12 @@ and Code Streak never sends it anywhere.
 Uninstalling the extension deletes everything it stored. A backup file you saved stays
 on your computer until you delete it.
 
-## Server (being built, not live)
+## Server (optional)
 
-A small Code Streak server is being built so reminders can reach a phone away from the
-computer. It is not online yet, and the extension does not use it. Today it runs only
-on the developer's own computer for testing. This section says what it will hold, so
-the rules are clear before any of it goes live.
+A small Code Streak server lets reminders reach a phone away from the computer. It runs
+on Cloudflare, with its database there too. The extension uses it only if you sign in.
 
-If you choose to use it, the server will store only:
+If you choose to use it, the server stores only:
 
 - an account id: the number GitHub gives your account when you sign in with GitHub.
   Sign-in asks GitHub for no permissions at all, so Code Streak cannot see your
@@ -155,8 +153,11 @@ below) that were kept alive by a freeze, a rest day or a repair.
 This is optional. Without it, the extension works as described above and talks to no
 server. If you sign in, in Settings:
 
-- The browser asks you first for two permissions, only at that moment: to open the
-  GitHub sign-in window (`identity`) and to reach the server address you typed.
+- Only at that moment, the extension turns on the browser's sign-in window
+  (`identity`), where GitHub asks you to confirm. It needs no access to any other site:
+  the server itself accepts requests from the extension.
+- The address of the author's server is filled in, but nothing is sent to it until you
+  click Sign in. You can type the address of your own server instead.
 - The extension keeps the server address and its sign-in session in the browser's
   extension storage.
 - It sends the server what it needs for the phone and the boards to show the same
@@ -172,10 +173,10 @@ server. If you sign in, in Settings:
 - Signing out deletes the session on the server and in the browser. Deleting your
   account on the phone deletes everything on the server.
 
-It will read the same public activity the extension reads, with no tokens of yours,
-and send nothing to the sites except your usernames. It will not use analytics or
-advertising, and you will be able to delete your account and everything stored about
-you in one step. This page will be updated again before the server goes live.
+It reads the same public activity the extension reads, with no tokens of yours,
+and sends nothing to the sites except your usernames. It uses no analytics or
+advertising. In the phone app you can delete your account and everything stored about
+you in one step.
 
 ## Changes
 

@@ -36,7 +36,7 @@ say the work was done.
   restored, so reinstalling never loses a streak.
 - **Optional server and phone app.** Sign in with GitHub (no permissions asked)
   to get reminders on the phone, one streak across devices, and group or global
-  boards. Built and tested locally; not online yet.
+  boards. Online on Cloudflare; using it is optional.
 
 <img src="docs/popup.png" alt="The toolbar popup showing what is left today" width="320">
 
@@ -126,5 +126,4 @@ scripts/                   Site check, icon and chime generators
 
 - Publish on the Microsoft Edge Add-ons store.
 - Confirm the Firefox build in a real browser.
-- Put the server online on Cloudflare (built and tested locally).
 - Test the phone app on a real Android phone.

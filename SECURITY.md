@@ -8,8 +8,9 @@ Rules for anyone changing Code Streak, including the future server and phone app
 2. **Read only.** The extension never writes to any site.
 3. **No cookies.** Every request uses `credentials: 'omit'`.
 4. **Smallest permissions.** Host access only to the three sites; no content scripts, no `tabs`, no browsing history.
-   Signing in to the server is optional: its two permissions (`identity` and the one server address
-   the user types) are optional permissions, asked for only when the user clicks Sign in.
+   Signing in to the server is optional: `identity` is an optional permission, turned on only when the
+   user clicks Sign in and removed on sign-out. The server allows cross-origin requests from browser
+   extensions only, so no host permission is needed for it; every private route still needs a session.
 5. **Errors over guesses.** If a site's answer is not in the expected form, show an error. Never show a number that might be wrong. `npm run check:sites` verifies the readers against the live sites.
 6. **No remote code.** Fonts, sounds and scripts ship inside the extension.
 

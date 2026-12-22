@@ -22,11 +22,8 @@ export default defineConfig({
       'https://codeforces.com/*',
       'https://github.com/*',
     ],
-    // Only for the optional sign-in to a Code Streak server. Nothing is asked at install:
-    // the browser asks for identity and the one server address when the user clicks Sign in.
-    // Firefox's manifest version 2 keeps host patterns in optional_permissions.
-    ...(browser === 'firefox'
-      ? { optional_permissions: ['identity', 'https://*/*', 'http://*/*'] }
-      : { optional_permissions: ['identity'], optional_host_permissions: ['https://*/*', 'http://*/*'] }),
+    // Only for the optional sign-in to a Code Streak server, turned on when the user clicks
+    // Sign in. The server allows requests from the extension, so no host permission is needed.
+    optional_permissions: ['identity'],
   }),
 });
