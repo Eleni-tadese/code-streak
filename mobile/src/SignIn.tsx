@@ -12,7 +12,7 @@ import { Button, Field, Screen, ui } from './ui';
 const STEPS = [
   ['Sign in with GitHub', 'No password to make. Code Streak asks GitHub for no permissions.'],
   ['Add your usernames', 'Your LeetCode, Codeforces and GitHub names, and how much counts as a day.'],
-  ['Practise', 'Code Streak checks your public profiles every 15 minutes and marks the day done.'],
+  ['Practise', 'Code Streak checks your public profiles every few minutes and marks the day done.'],
 ];
 
 const FEATURES = [

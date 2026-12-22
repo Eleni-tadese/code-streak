@@ -17,6 +17,7 @@ import {
   type Group,
   type ServerBoard,
 } from '@/lib/server-boards';
+import { ProveUsernames } from './ProveUsernames';
 import { WeekStrip } from './WeekStrip';
 
 const GLOBAL = 'global';
@@ -169,7 +170,11 @@ function BoardsPanel() {
 
       {answer?.line && <p className="chase">{answer.line}</p>}
       {picked === GLOBAL && answer && !answer.onBoard && (
-        <p className="note">You are not on the global board. Turn it on below to appear here.</p>
+        <p className="note">
+          {answer.needsProof
+            ? 'You turned the global board on. Prove your usernames below to appear here.'
+            : 'You are not on the global board. Turn it on below to appear here.'}
+        </p>
       )}
       {answer && answer.rows.length === 0 && <p className="note">Nobody is on this board yet.</p>}
 
@@ -286,6 +291,7 @@ function BoardsPanel() {
         {status?.text ??
           'Group boards show you only to people in the group. The global board is off unless you turn it on.'}
       </p>
+      <ProveUsernames />
     </section>
   );
 }

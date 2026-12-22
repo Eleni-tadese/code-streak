@@ -96,7 +96,7 @@ This needs free accounts at Expo and Firebase. Do it once.
 8. Run the server with the timer test route:
    `cd server && npx wrangler dev --ip 0.0.0.0 --test-scheduled`.
 9. After the reminder time, run on the computer:
-   `curl "http://127.0.0.1:8787/__scheduled?cron=*/15+*+*+*+*"`
+   `curl "http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*"`
    The server prints `Sent 1 reminder(s)`, and the phone shows the notification.
    A reminder is sent at most 30 minutes after its time, and once per day for each time.
 
@@ -133,7 +133,7 @@ Run these in `server/`. The free Workers plan covers the server, the database an
 7. Check it from the extension (no phone needed): open the dashboard, **Settings** →
    **Phone and boards**, type the address from step 4, and **Sign in with GitHub**.
    Then **Sync now**, and see that the **Boards** panel appears under Friends.
-   To see that the server can read the sites, wait for the next quarter hour, then run
+   To see that the server can read the sites, wait a few minutes, then run
    `npx wrangler d1 execute code-streak --remote --command "SELECT day, lc, cf, gh, errors FROM progress"`.
    Your counts should match the extension, and `errors` should be `{}`.
 8. Phone app later: build it with the server built in, so the address field disappears.

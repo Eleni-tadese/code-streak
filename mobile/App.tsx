@@ -120,6 +120,7 @@ export default function App() {
           setMe(saved);
           setPage('today');
         }}
+        onAccount={setMe}
         onBack={() => setPage('today')}
         onSignedOut={signedOut}
       />

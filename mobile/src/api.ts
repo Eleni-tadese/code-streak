@@ -40,9 +40,21 @@ export interface Me {
   boardName: string;
   onGlobal: boolean;
   pushReminders: boolean;
+  /** Which usernames are proven to be this person's; needed for the global board. */
+  proven: { lc: boolean; cf: boolean; gh: boolean };
+  /** The proof under way, if any. */
+  proof: Proof | null;
 }
 
-export type Settings = Omit<Me, 'id' | 'pushReminders'>;
+export interface Proof {
+  site: 'lc' | 'cf';
+  /** For LeetCode: the text to put in the profile summary. */
+  code: string;
+  /** When the code stops working (ISO time). */
+  until: string;
+}
+
+export type Settings = Omit<Me, 'id' | 'pushReminders' | 'proven' | 'proof'>;
 
 export interface Session {
   /** For example http://192.168.1.20:8787 or https://code-streak.example.workers.dev */
@@ -165,6 +177,14 @@ export const fetchToday = (session: Session, variant = 0) =>
 export const checkNow = (session: Session, variant = 0) =>
   call(session, `/me/check?variant=${variant}`, 'POST') as Promise<TodayView>;
 
+/** Starts proving the LeetCode or Codeforces username; returns the code to use. */
+export const startProof = (session: Session, site: Proof['site']) =>
+  call(session, '/me/proof', 'POST', { site }) as Promise<{ proof: Proof }>;
+
+/** Asks the server to look for the proof on the site. */
+export const checkProof = (session: Session) =>
+  call(session, '/me/proof/check', 'POST') as Promise<{ proven: boolean; problem?: string; user: Me }>;
+
 /** Gives the server this phone's push address, or '' to stop reminders. */
 export const setPushAddress = (session: Session, token: string) =>
   call(session, '/me/push', 'PUT', { token }) as Promise<{ pushReminders: boolean }>;
@@ -223,7 +243,7 @@ export const newInviteCode = (session: Session, id: string) => call(session, `/m
 export const removeMember = (session: Session, id: string, rowId: string) =>
   call(session, `/me/groups/${id}/members/${rowId}`, 'DELETE');
 export const globalBoard = (session: Session, board: Board) =>
-  call(session, `/me/global?board=${board}`, 'GET') as Promise<BoardAnswer & { onBoard: boolean }>;
+  call(session, `/me/global?board=${board}`, 'GET') as Promise<BoardAnswer & { onBoard: boolean; needsProof?: boolean }>;
 
 /** The phone's time zone, like "Africa/Addis_Ababa", or '' if unknown. */
 export function phoneTimeZone(): string {

@@ -30,7 +30,7 @@ export function Boards({ session, onBack, onSignedOut }: { session: Session; onB
   // '' until the first load: then your first group, or the global board if you have none.
   const [picked, setPicked] = useState<string>('');
   const [board, setBoard] = useState<Board>('week');
-  const [answer, setAnswer] = useState<(BoardAnswer & { onBoard?: boolean }) | null>(null);
+  const [answer, setAnswer] = useState<(BoardAnswer & { onBoard?: boolean; needsProof?: boolean }) | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState('');
@@ -118,7 +118,9 @@ export function Boards({ session, onBack, onSignedOut }: { session: Session; onB
       {answer?.line ? <Text style={[ui.body, styles.line]}>{answer.line}</Text> : null}
       {picked === GLOBAL && answer && !answer.onBoard && (
         <Text style={[ui.small, { textAlign: 'center' }]}>
-          You are not on the global board. Turn it on in Settings to appear here.
+          {answer.needsProof
+            ? 'You turned the global board on. Prove your usernames in Settings to appear here.'
+            : 'You are not on the global board. Turn it on in Settings to appear here.'}
         </Text>
       )}
       {picked === GLOBAL && answer?.rows.length === 0 && (

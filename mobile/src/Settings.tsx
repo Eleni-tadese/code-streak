@@ -12,6 +12,7 @@ import {
   type Session,
   type Settings as SettingsInput,
 } from './api';
+import { ProveUsernames } from './Proof';
 import { getPushAddress, pushUnavailable } from './reminders';
 import { SITE_COLOR, colors, fonts } from './theme';
 import { Button, Field, Link, Screen, Section, ui } from './ui';
@@ -23,6 +24,7 @@ export function Settings({
   me,
   first,
   onSaved,
+  onAccount,
   onBack,
   onSignedOut,
 }: {
@@ -31,6 +33,8 @@ export function Settings({
   /** Just signed in for the first time: no back link, and a welcome line. */
   first: boolean;
   onSaved: (me: Me) => void;
+  /** The account changed without leaving the screen, for example a username was proven. */
+  onAccount: (me: Me) => void;
   onBack: () => void;
   onSignedOut: () => void;
 }) {
@@ -47,6 +51,9 @@ export function Settings({
   const [pushNote, setPushNote] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  // The saved account, kept up to date as usernames are proven on this screen.
+  const [account, setAccount] = useState(me);
+  const edited = leetcode.trim() !== account.leetcode || codeforces.trim() !== account.codeforces || github.trim() !== account.github;
 
   function failed(e: unknown) {
     if (e instanceof SignedOut) onSignedOut();
@@ -195,6 +202,15 @@ export function Settings({
 
       {status ? <Text style={ui.status}>{status}</Text> : null}
       <Button title={busy ? 'Saving…' : 'Save'} busy={busy} onPress={() => void save()} />
+
+      {!first && (
+        <ProveUsernames session={session} me={account} edited={edited} onChange={(next) => {
+            setAccount(next);
+            onAccount(next);
+          }}
+          onSignedOut={onSignedOut}
+        />
+      )}
       {!first && <Link title="Back" onPress={onBack} />}
 
       <View style={styles.account}>

@@ -1213,6 +1213,66 @@ button {
   gap: 8px;
 }
 
+/* Proving usernames for the global board */
+.proof {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.proof-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.proof-site {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.proof-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.proof-mark {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.proof-mark.proven {
+  color: var(--on-surface);
+}
+
+.proof-body {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.proof-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.proof-code {
+  font-family: var(--mono);
+  font-size: 16px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--on-surface);
+  user-select: all;
+}
+
 /* Next to solve: one unsolved problem per site */
 
 .path-sites {

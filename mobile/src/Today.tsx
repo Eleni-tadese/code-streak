@@ -104,7 +104,7 @@ export function Today({
           <Button title="Boards" quiet onPress={onBoards} />
           <Link title="Settings and reminders" onPress={onSettings} />
           <Text style={[ui.small, { textAlign: 'center' }]}>
-            Pull down to check again. The server also checks every 15 minutes.
+            Pull down to check again. The server also checks every few minutes.
           </Text>
         </>
       )}

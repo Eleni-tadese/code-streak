@@ -34,6 +34,8 @@ export interface ServerBoard {
   rows: ServerRow[];
   line: string;
   onBoard?: boolean;
+  /** True when you turned the global board on but have not proven every username yet. */
+  needsProof?: boolean;
 }
 
 export interface BoardSettings {
@@ -81,6 +83,30 @@ export const boardSettings = () =>
 
 export const saveBoardSettings = (boardName: string, onGlobal: boolean) =>
   withAccount((a) => call(a, '/me', 'PUT', { boardName, onGlobal }));
+
+/** A proof under way: for LeetCode, `code` goes in the profile summary. */
+export interface Proof {
+  site: 'lc' | 'cf';
+  code: string;
+  until: string;
+}
+
+/** The saved usernames, which of them are proven, and the proof under way. */
+export interface ProofState {
+  leetcode: string;
+  codeforces: string;
+  github: string;
+  proven: { lc: boolean; cf: boolean; gh: boolean };
+  proof: Proof | null;
+}
+
+export const proofState = () => withAccount((a) => call(a, '/me', 'GET') as Promise<ProofState>);
+
+export const startProof = (site: Proof['site']) =>
+  withAccount(async (a) => ((await call(a, '/me/proof', 'POST', { site })) as { proof: Proof }).proof);
+
+export const checkProof = () =>
+  withAccount((a) => call(a, '/me/proof/check', 'POST') as Promise<{ proven: boolean; problem?: string; user: ProofState }>);
 
 /** "ABCDE-FGH23": easier to read aloud and type. */
 export function showCode(code: string): string {
