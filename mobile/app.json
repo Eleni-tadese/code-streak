@@ -30,7 +30,11 @@
     ],
     "scheme": "codestreak",
     "extra": {
-      "serverUrl": ""
-    }
+      "serverUrl": "",
+      "eas": {
+        "projectId": "53d0b04e-14f3-4bca-b556-b421b2527f05"
+      }
+    },
+    "owner": "elenispace"
   }
 }
