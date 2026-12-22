@@ -16,6 +16,7 @@ import {
   validReturnTo,
 } from './auth';
 import { remindDueUsers } from './push';
+import { currentProof, finishProof, provenSites, startProof } from './proof';
 import {
   createGroup,
   globalBoard,
@@ -97,10 +98,25 @@ function signInError(text: string, status = 400): Response {
 /** A check from the phone is skipped if the user was checked less than this long ago. */
 const CHECK_REST_MS = 60_000;
 
-/** What the phone gets about its own user: no push address, just whether one is set. */
+/**
+ * What the phone and extension get about their own user: no push address, just whether
+ * one is set; which usernames are proven; and the proof under way, if any.
+ */
 function publicUser(user: User) {
-  const { pushToken, lastReminder: _last, checkedAt: _checked, ...rest } = user;
-  return { ...rest, pushReminders: Boolean(pushToken) };
+  const {
+    pushToken,
+    lastReminder: _last,
+    checkedAt: _checked,
+    githubLogin: _login,
+    lcProven: _lc,
+    cfProven: _cf,
+    proofSite: _site,
+    proofCode: _code,
+    proofUntil: _until,
+    doneDay: _done,
+    ...rest
+  } = user;
+  return { ...rest, pushReminders: Boolean(pushToken), proven: provenSites(user), proof: currentProof(user) };
 }
 
 const VERSION = '0.1.0';
@@ -352,6 +368,20 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const read = readHistory(await readJson(request), today);
       if ('problem' in read) return json({ error: read.problem }, 400);
       return json({ saved: await saveHistory(env.DB, user.id, read.history, today) });
+    }
+    // Proving a LeetCode or Codeforces username: start gives a code, check looks for it.
+    if (action === 'proof' && method === 'POST') {
+      const blocked = await over(env.DB, 'proofStart', user.id);
+      if (blocked) return blocked;
+      const site = ((await readJson(request)) as { site?: unknown } | undefined)?.site;
+      if (site !== 'lc' && site !== 'cf') return json({ error: 'site must be "lc" or "cf"' }, 400);
+      return json({ proof: await startProof(env.DB, user.id, site) });
+    }
+    if (action === 'proof/check' && method === 'POST') {
+      const blocked = await over(env.DB, 'proofCheck', user.id);
+      if (blocked) return blocked;
+      const result = await finishProof(env.DB, user);
+      return json({ ...result, user: publicUser((await getUser(env.DB, user.id))!) });
     }
     if (action === 'groups' || action.startsWith('groups/') || action === 'global') {
       return boardRoute(env.DB, user.id, action, method, request, url);

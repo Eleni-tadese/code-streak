@@ -9,7 +9,7 @@ import { clockIn, dayIn } from './time';
 import type { TodayView } from './today';
 import { listPushUsers, setLastReminder, setPushToken, type User } from './users';
 
-/** A reminder is still sent this long after its time (the timer runs every 15 minutes). */
+/** A reminder is still sent this long after its time, in case a timer run was missed or busy. */
 export const LATE_MINUTES = 30;
 
 /** At most this many reminders are sent in one timer run, each after a fresh check. */

@@ -126,6 +126,21 @@ group can remove members and replace the code, and anyone can leave at any time.
 The global board is off unless you turn it on. When it is on, anyone signed in to Code
 Streak can see the same numbers there. Turning it off removes you straight away.
 
+So nobody can show someone else's work on the global board, you appear there only once
+every username you set is proven to be yours:
+
+- GitHub: proven by signing in with that GitHub account. The server keeps the GitHub
+  login it was told at sign-in, to compare it with your GitHub username.
+- LeetCode: you put a short code, such as `cs-7kq2xm`, in your LeetCode profile
+  summary, then tap Check. The server reads your public profile summary once to look
+  for the code, and stores nothing from it. You can remove the code afterwards.
+- Codeforces: you submit any code that does not compile to any problem, then tap
+  Check. The server reads your recent public submissions once to find it.
+- The server stores which usernames are proven, and the current code until it is used
+  or ends after 30 minutes. Changing a username makes it unproven again.
+
+Group boards do not need proof: their members invite each other.
+
 The phone app keeps only the server address and its sign-in session, in the phone's
 secure storage (Keychain on iPhone, Keystore on Android). It sends the phone's time
 zone, such as "Africa/Addis_Ababa", so reminders come at your local times. It asks

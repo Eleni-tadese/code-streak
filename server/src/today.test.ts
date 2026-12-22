@@ -20,6 +20,13 @@ const user: User = {
   lastReminder: '',
   boardName: '',
   onGlobal: false,
+  githubLogin: '',
+  lcProven: '',
+  cfProven: '',
+  proofSite: '',
+  proofCode: '',
+  proofUntil: '',
+  doneDay: '',
   createdAt: '',
   updatedAt: '',
 };

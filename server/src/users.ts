@@ -25,6 +25,17 @@ export interface User {
   boardName: string;
   /** True only when the person turned the global board on. */
   onGlobal: boolean;
+  /** The GitHub login reported at the last sign-in, or '' before it was kept. */
+  githubLogin: string;
+  /** The LeetCode and Codeforces usernames proven to be this person's, or ''. */
+  lcProven: string;
+  cfProven: string;
+  /** The proof under way: 'lc', 'cf' or ''; its code; and when it ends (ISO). */
+  proofSite: string;
+  proofCode: string;
+  proofUntil: string;
+  /** The last day, in the person's time zone, on which the whole goal was met. */
+  doneDay: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -158,6 +169,13 @@ interface UserRow {
   last_reminder: string;
   board_name: string;
   on_global: number;
+  github_login: string;
+  lc_proven: string;
+  cf_proven: string;
+  proof_site: string;
+  proof_code: string;
+  proof_until: string;
+  done_day: string;
   created_at: string;
   updated_at: string;
 }
@@ -180,6 +198,13 @@ function fromRow(row: UserRow): User {
     lastReminder: row.last_reminder ?? '',
     boardName: row.board_name ?? '',
     onGlobal: row.on_global === 1,
+    githubLogin: row.github_login ?? '',
+    lcProven: row.lc_proven ?? '',
+    cfProven: row.cf_proven ?? '',
+    proofSite: row.proof_site ?? '',
+    proofCode: row.proof_code ?? '',
+    proofUntil: row.proof_until ?? '',
+    doneDay: row.done_day ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

@@ -29,8 +29,20 @@ interface ProgressRow {
   checked_at: string;
 }
 
-/** How many users one scheduled run checks. The free plan allows 50 outgoing requests per run. */
+/**
+ * How many users one scheduled run checks. The free plan allows 50 outgoing requests
+ * per run. The timer runs every minute, so up to 8 people are checked each minute.
+ */
 export const USERS_PER_RUN = 8;
+
+/** How many due users are looked at per run, to find USERS_PER_RUN that need a check. */
+const CANDIDATES_PER_RUN = USERS_PER_RUN * 5;
+
+/**
+ * Someone whose whole goal is already met today is checked at most this often:
+ * their day cannot become undone, so only the board numbers get a little older.
+ */
+const DONE_REST_MS = 2 * 60 * 60 * 1000;
 
 /** Codeforces allows one request every two seconds. */
 const CODEFORCES_GAP_MS = 2100;
@@ -117,9 +129,21 @@ export async function checkUser(db: D1Database, user: User): Promise<DayProgress
            errors = excluded.errors, checked_at = excluded.checked_at`,
       )
       .bind(user.id, day, progress.lc, progress.cf, progress.gh, progress.done ? 1 : 0, JSON.stringify(errors), progress.checkedAt),
-    db.prepare('UPDATE users SET checked_at = ? WHERE id = ?').bind(progress.checkedAt, user.id),
+    db
+      .prepare('UPDATE users SET checked_at = ?, done_day = CASE WHEN ? THEN ? ELSE done_day END WHERE id = ?')
+      .bind(progress.checkedAt, progress.done ? 1 : 0, day, user.id),
   ]);
   return progress;
+}
+
+/**
+ * Of the users due for a check (oldest check first), the ones to check now: people
+ * still working on today's goal first in line, people already done only now and then.
+ */
+export function pickDue(users: User[], now = Date.now()): User[] {
+  return users
+    .filter((user) => user.doneDay !== dayIn(user.timeZone, new Date(now)) || now - Date.parse(user.checkedAt || '1970-01-01') >= DONE_REST_MS)
+    .slice(0, USERS_PER_RUN);
 }
 
 /**
@@ -127,7 +151,7 @@ export async function checkUser(db: D1Database, user: User): Promise<DayProgress
  * time, waiting between them so Codeforces is never asked too often.
  */
 export async function checkDueUsers(db: D1Database, listDue: (limit: number, before: string) => Promise<User[]>): Promise<number> {
-  const due = await listDue(USERS_PER_RUN, new Date(Date.now() - REST_MS).toISOString());
+  const due = pickDue(await listDue(CANDIDATES_PER_RUN, new Date(Date.now() - REST_MS).toISOString()));
   for (const [i, user] of due.entries()) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, CODEFORCES_GAP_MS));
     try {

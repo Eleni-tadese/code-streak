@@ -114,13 +114,17 @@ export async function readGitHubAccount(
  * with their GitHub login as the GitHub username, which they can change.
  */
 export async function userForGitHub(db: D1Database, account: GitHubAccount, timeZone: string): Promise<string> {
-  const found = await db.prepare('SELECT id FROM users WHERE github_id = ?').bind(account.id).first<{ id: string }>();
-  if (found) return found.id;
-  const id = crypto.randomUUID();
   const login = /^[\w.-]{1,40}$/.test(account.login) ? account.login : '';
+  const found = await db.prepare('SELECT id FROM users WHERE github_id = ?').bind(account.id).first<{ id: string }>();
+  if (found) {
+    // Kept up to date, so a renamed GitHub account still proves its GitHub username.
+    await db.prepare('UPDATE users SET github_login = ? WHERE id = ?').bind(login, found.id).run();
+    return found.id;
+  }
+  const id = crypto.randomUUID();
   await db
-    .prepare('INSERT INTO users (id, github, github_id, time_zone) VALUES (?, ?, ?, ?)')
-    .bind(id, login, account.id, timeZone)
+    .prepare('INSERT INTO users (id, github, github_id, github_login, time_zone) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, login, account.id, login, timeZone)
     .run();
   return id;
 }

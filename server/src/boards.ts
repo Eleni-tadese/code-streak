@@ -6,6 +6,7 @@
 import { chaseLine, rankBoard, type Board, type Standing } from '../../lib/board';
 import { addDays } from '../../lib/streak';
 import { sha256 } from './auth';
+import { fullyProven } from './proof';
 import { dayIn } from './time';
 
 export const MAX_GROUPS = 10;
@@ -81,6 +82,9 @@ interface PersonRow {
   leetcode: string;
   codeforces: string;
   time_zone: string;
+  github_login: string;
+  lc_proven: string;
+  cf_proven: string;
 }
 
 interface DayRow {
@@ -157,7 +161,19 @@ export async function buildBoard(
 
 const IDS_PER_QUERY = 90;
 
-const PERSON_COLUMNS = 'u.id, u.board_name, u.github, u.leetcode, u.codeforces, u.time_zone';
+const PERSON_COLUMNS =
+  'u.id, u.board_name, u.github, u.leetcode, u.codeforces, u.time_zone, u.github_login, u.lc_proven, u.cf_proven';
+
+/** True when every username this person set is proven to be theirs. */
+const proven = (p: PersonRow) =>
+  fullyProven({
+    leetcode: p.leetcode,
+    codeforces: p.codeforces,
+    github: p.github,
+    lcProven: p.lc_proven,
+    cfProven: p.cf_proven,
+    githubLogin: p.github_login,
+  });
 
 /** Saved days of these people for the last 8 days (one extra for time zones ahead of UTC). */
 async function recentDays(db: D1Database, ids: string[], now: Date): Promise<DayRow[]> {
@@ -294,13 +310,21 @@ export async function replaceCode(db: D1Database, ownerId: string, groupId: stri
 }
 
 /**
- * The global board: only people who turned it on, best GLOBAL_SIZE this week.
- * Everyone on the global board is read, then ranked; fine for the size this server is for.
+ * The global board: only people who turned it on and proved every username they set,
+ * best GLOBAL_SIZE this week. Everyone on it is read, then ranked; fine for the size
+ * this server is for. `needsProof` is true when you turned it on but are not proven yet.
  */
-export async function globalBoard(db: D1Database, userId: string, board: Board, now = new Date()): Promise<BoardAnswer & { onBoard: boolean }> {
-  const { results: people } = await db
+export async function globalBoard(
+  db: D1Database,
+  userId: string,
+  board: Board,
+  now = new Date(),
+): Promise<BoardAnswer & { onBoard: boolean; needsProof: boolean }> {
+  const { results: everyone } = await db
     .prepare(`SELECT ${PERSON_COLUMNS} FROM users u WHERE u.on_global = 1`)
     .all<PersonRow>();
+  const people = everyone.filter(proven);
+  const needsProof = everyone.some((p) => p.id === userId && !proven(p));
   const days = await recentDays(db, people.map((p) => p.id), now);
   const answer = await buildBoard('global', people, days, userId, board, now);
   const onBoard = people.some((p) => p.id === userId);
@@ -308,5 +332,5 @@ export async function globalBoard(db: D1Database, userId: string, board: Board, 
   // Your own row is shown even below the top, so you always see where you are.
   const you = answer.rows.find((row) => row.you);
   if (you && !top.includes(you)) top.push(you);
-  return { board, rows: top, line: answer.line, onBoard };
+  return { board, rows: top, line: answer.line, onBoard, needsProof };
 }

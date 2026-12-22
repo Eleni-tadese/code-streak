@@ -11,6 +11,9 @@ const person = (id: string, more: Partial<{ board_name: string; github: string; 
   leetcode: `${id}-lc`,
   codeforces: '',
   time_zone: 'UTC',
+  github_login: '',
+  lc_proven: '',
+  cf_proven: '',
   ...more,
 });
 const day = (user_id: string, day: string, lc = 0, cf = 0, gh = 0, done = 0) => ({ user_id, day, lc, cf, gh, done });

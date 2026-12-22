@@ -30,6 +30,10 @@ export const RULES = {
   push: { max: 10, seconds: MINUTES_10 },
   /** The extension sending its goal-met and kept days, per account. */
   history: { max: 20, seconds: DAY },
+  /** New proof codes, per account. */
+  proofStart: { max: 10, seconds: DAY },
+  /** Each check reads a site once, per account. */
+  proofCheck: { max: 20, seconds: MINUTES_10 },
 } satisfies Record<string, Rule>;
 
 export type RuleName = keyof typeof RULES;

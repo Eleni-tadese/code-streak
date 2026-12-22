@@ -32,7 +32,8 @@ describe('one streak with the extension', () => {
   const user = {
     id: 'u', leetcode: 'a', codeforces: '', github: '', lcGoal: 1, cfGoal: 1, ghGoal: 1, ghExclude: '',
     timeZone: 'UTC', restDays: [], checkedAt: '', reminderTimes: [], pushToken: '', lastReminder: '',
-    boardName: '', onGlobal: false, createdAt: '', updatedAt: '',
+    boardName: '', onGlobal: false, githubLogin: '', lcProven: '', cfProven: '', proofSite: '', proofCode: '',
+    proofUntil: '', doneDay: '', createdAt: '', updatedAt: '',
   } satisfies User;
   const met = (day: string) => ({ day, lc: 0, cf: 0, gh: 0, done: true, errors: {}, checkedAt: '' });
   const MORNING = new Date('2026-12-16T08:00:00Z');

@@ -6,7 +6,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-24",
   // Every 15 minutes, check the users whose turn it is (see src/progress.ts).
-  "triggers": { "crons": ["*/15 * * * *"] },
+  "triggers": { "crons": ["* * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
