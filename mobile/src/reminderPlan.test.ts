@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planReminders } from './reminderPlan';
+import { planReminders, repeatTimes } from './reminderPlan';
 
 const me = {
   reminderTimes: ['09:00', '20:00'],
@@ -38,5 +38,19 @@ describe('reminders planned on the phone', () => {
 
   it('plans nothing without a username', () => {
     expect(planReminders({ ...me, leetcode: '', codeforces: '' }, open, NOW)).toEqual([]);
+  });
+
+  it('adds a reminder every few hours between the two times, without doubles', () => {
+    expect(repeatTimes({ every: 3, from: '09:00', until: '20:00' })).toEqual(['09:00', '12:00', '15:00', '18:00']);
+    expect(repeatTimes({ every: 1, from: '21:30', until: '22:30' })).toEqual(['21:30', '22:30']);
+    expect(repeatTimes(null)).toEqual([]);
+    // 20:00 is both a saved time and a repeat time; it comes once.
+    const plan = planReminders(me, open, NOW, { every: 2, from: '14:00', until: '20:00' });
+    expect(plan.filter((r) => r.at.getDate() === 22).map((r) => r.at.getHours())).toEqual([14, 16, 18, 20]);
+  });
+
+  it('plans no repeat reminders once today is done', () => {
+    const plan = planReminders(me, { ...open, state: 'done' }, NOW, { every: 1, from: '13:00', until: '22:00' });
+    expect(plan.some((r) => r.at.getDate() === 22)).toBe(false);
   });
 });

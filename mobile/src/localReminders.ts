@@ -11,15 +11,31 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import * as TaskManager from 'expo-task-manager';
 import { fetchToday, getMe, loadSession, type Session } from './api';
-import { ID_PREFIX, planReminders, type PlannedReminder } from './reminderPlan';
+import { ID_PREFIX, planReminders, type PlannedReminder, type Repeat } from './reminderPlan';
 
 const ON_KEY = 'code-streak-local-reminders';
+const REPEAT_KEY = 'code-streak-reminder-repeat';
 const TASK = 'code-streak-reminder-refresh';
 /** Asked of Android; it decides the real timing (at least 15 minutes). */
 const REFRESH_MINUTES = 30;
 
 export async function remindersOn(): Promise<boolean> {
   return (await SecureStore.getItemAsync(ON_KEY)) === '1';
+}
+
+/** "Remind me every few hours", or null when off. Kept on this phone only. */
+export async function getRepeat(): Promise<Repeat | null> {
+  try {
+    const saved = await SecureStore.getItemAsync(REPEAT_KEY);
+    return saved ? (JSON.parse(saved) as Repeat) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setRepeat(repeat: Repeat | null): Promise<void> {
+  if (repeat) await SecureStore.setItemAsync(REPEAT_KEY, JSON.stringify(repeat));
+  else await SecureStore.deleteItemAsync(REPEAT_KEY);
 }
 
 async function cancelAll(): Promise<void> {
@@ -50,8 +66,8 @@ export async function schedule(planned: PlannedReminder[]): Promise<void> {
 export async function refreshReminders(session: Session | null): Promise<void> {
   if (!session || !(await remindersOn())) return;
   try {
-    const [me, today] = await Promise.all([getMe(session), fetchToday(session)]);
-    await schedule(planReminders(me, today));
+    const [me, today, repeat] = await Promise.all([getMe(session), fetchToday(session), getRepeat()]);
+    await schedule(planReminders(me, today, new Date(), repeat));
   } catch {
     // Offline or signed out: the reminders already scheduled stay as they are.
   }

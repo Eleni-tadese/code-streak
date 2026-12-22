@@ -13,7 +13,8 @@ import {
   type Settings as SettingsInput,
 } from './api';
 import { ProveUsernames } from './Proof';
-import { refreshReminders, remindersOn, setRemindersOn } from './localReminders';
+import { getRepeat, refreshReminders, remindersOn, setRemindersOn, setRepeat } from './localReminders';
+import { REPEAT_CHOICES } from './reminderPlan';
 import { allowNotifications } from './reminders';
 import { SITE_COLOR, colors, fonts } from './theme';
 import { Button, Field, Link, Screen, Section, ui } from './ui';
@@ -49,8 +50,18 @@ export function Settings({
   const [times, setTimes] = useState(me.reminderTimes);
   const [newTime, setNewTime] = useState('');
   const [push, setPush] = useState(false);
+  // "Every few hours": 0 is off. Kept on this phone, not on the server.
+  const [every, setEvery] = useState(0);
+  const [from, setFrom] = useState('09:00');
+  const [until, setUntil] = useState('22:00');
   useEffect(() => {
     void remindersOn().then(setPush);
+    void getRepeat().then((repeat) => {
+      if (!repeat) return;
+      setEvery(repeat.every);
+      setFrom(repeat.from);
+      setUntil(repeat.until);
+    });
   }, []);
   const [pushNote, setPushNote] = useState('');
   const [status, setStatus] = useState('');
@@ -68,6 +79,10 @@ export function Settings({
     if (!leetcode.trim() && !codeforces.trim() && !github.trim()) {
       return setStatus('Add at least one username.');
     }
+    const start = readTime(from);
+    const end = readTime(until);
+    if (every && (!start || !end)) return setStatus('Write the repeat times like 09:00 and 22:00, with a 24-hour clock.');
+    if (every && start && end && start >= end) return setStatus('The repeat should start before it ends.');
     const changes: Partial<SettingsInput> = {
       leetcode: leetcode.trim(),
       codeforces: codeforces.trim(),
@@ -82,6 +97,7 @@ export function Settings({
     setStatus('Saving…');
     try {
       const saved = await saveMe(session, changes);
+      await setRepeat(every && start && end ? { every, from: start, until: end } : null);
       // New times or goals change the reminders scheduled on the phone.
       await refreshReminders(session);
       setStatus('');
@@ -181,6 +197,38 @@ export function Settings({
           </View>
           <Button title="Add" quiet onPress={addTime} />
         </View>
+        <Text style={styles.switchLabel}>Also remind me every</Text>
+        <View style={styles.times}>
+          {[0, ...REPEAT_CHOICES].map((hours) => (
+            <Pressable
+              key={hours}
+              style={[styles.choice, every === hours && styles.chosen]}
+              onPress={() => setEvery(hours)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: every === hours }}
+            >
+              <Text style={[styles.choiceText, every === hours && styles.chosenText]}>
+                {hours === 0 ? 'Off' : hours === 1 ? '1 hour' : `${hours} hours`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        {every > 0 && (
+          <>
+            <View style={styles.addRow}>
+              <View style={{ flex: 1 }}>
+                <Field label="From" value={from} onChange={setFrom} placeholder="09:00" numeric />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field label="Until" value={until} onChange={setUntil} placeholder="22:00" numeric />
+              </View>
+            </View>
+            <Text style={ui.small}>
+              Use a 24-hour clock: 09:00 is 9 in the morning, 22:00 is 10 at night. The reminders stop for the day once
+              your goal is done.
+            </Text>
+          </>
+        )}
       </Section>
 
       <Section title="Boards">
@@ -261,6 +309,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   timeText: { fontFamily: fonts.mono, fontSize: 15, color: colors.ink },
+  choice: { borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 12, paddingVertical: 6 },
+  chosen: { backgroundColor: colors.ink, borderColor: colors.ink },
+  choiceText: { fontSize: 14, color: colors.ink },
+  chosenText: { color: colors.paper, fontWeight: '700' },
   remove: { fontSize: 12, color: colors.muted, textDecorationLine: 'underline' },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   account: { marginTop: 24, gap: 12 },
