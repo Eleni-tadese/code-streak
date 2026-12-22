@@ -15,7 +15,6 @@ import {
   type Settings,
   type Snapshot,
 } from '@/lib/core';
-import { refreshFriends } from '@/lib/friends';
 import { recapDue, recapEnd, type Recap } from '@/lib/recap';
 import { buildAndStoreRecap } from '@/lib/recap-build';
 import { MOOD_COLOR, todayMessage, todayView, type Mood } from '@/lib/view';
@@ -66,8 +65,6 @@ export default defineBackground(() => {
     if (message?.type === 'test-alert') {
       void refreshAndBadge().then((snapshot) => alertUser(snapshot, true));
     }
-    // The dashboard asks for its friends list to be checked; `force` skips the 15 minute rest.
-    if (message?.type === 'refresh-friends') void checkFriends(Boolean(message.force));
     // The recap page asks for the latest week to be built (again).
     if (message?.type === 'build-recap') void loadSnapshot().then((snapshot) => makeRecap(snapshot, false));
     // Settings asks for a full sync right after sign-in or a save; answers when it is done.
@@ -96,6 +93,8 @@ export default defineBackground(() => {
 async function schedule(): Promise<void> {
   const { settings } = await loadSnapshot();
   await browser.alarms.create(TICK, { periodInMinutes: clampMinutes(settings.remindMinutes) });
+  // Earlier versions kept a Friends list; it was removed, so its data goes too.
+  await browser.storage.local.remove(['friends', 'friendsToday']);
 }
 
 /** True when today still needs work. Rest days and finished days need no reminders. */
@@ -150,28 +149,6 @@ function refreshAndBadge(): Promise<Snapshot> {
     running = null;
   });
   return running;
-}
-
-// Friends are checked by one run at a time. A request that arrives during a run
-// (for example a friend was just added) starts one more run when it ends.
-let friendsRun: Promise<void> | null = null;
-let friendsAgain = false;
-
-function checkFriends(force: boolean): Promise<void> {
-  if (friendsRun) {
-    friendsAgain = true;
-    return friendsRun;
-  }
-  friendsRun = refreshFriends(force)
-    .catch((error) => console.warn('Could not check friends', error))
-    .finally(() => {
-      friendsRun = null;
-      if (friendsAgain) {
-        friendsAgain = false;
-        void checkFriends(false);
-      }
-    });
-  return friendsRun;
 }
 
 async function checkNow(): Promise<Snapshot> {

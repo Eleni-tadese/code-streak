@@ -1,6 +1,6 @@
 /**
- * Board ranking shared by the extension's friends panel and the server's group and
- * global boards. Pure: no browser or server code, so both sides can import it.
+ * Board ranking for the server's group and global boards, also shown in the extension.
+ * Pure: no browser or server code, so both sides can import it.
  */
 
 /** How a board is ordered: today's numbers, or active days this week. */

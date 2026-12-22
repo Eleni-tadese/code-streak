@@ -6,23 +6,20 @@ import { makeBackup, readBackup, restoreBackup } from './backup';
 beforeEach(() => fakeBrowser.reset());
 
 describe('backup', () => {
-  it('saves and restores settings, goal-met days and friends', async () => {
+  it('saves and restores settings and goal-met days', async () => {
     const settings = { ...DEFAULT_SETTINGS, leetcode: 'me', lcGoal: 3, ghExclude: 'solutions' };
-    const friends = [{ id: 'f1', name: 'Sam', leetcode: 'sam', codeforces: '', github: 'sam-dev' }];
     await fakeBrowser.storage.local.set({
       settings,
       history: { '2026-12-08': true, '2026-12-09': true },
-      friends,
     });
 
     const text = JSON.stringify(await makeBackup());
     fakeBrowser.reset();
     await restoreBackup(readBackup(text));
 
-    const stored = await fakeBrowser.storage.local.get(['settings', 'history', 'friends']);
+    const stored = await fakeBrowser.storage.local.get(['settings', 'history']);
     expect(stored.settings).toEqual(settings);
     expect(stored.history).toEqual({ '2026-12-08': true, '2026-12-09': true });
-    expect(stored.friends).toEqual(friends);
   });
 
   it('adds goal-met days to the ones already here', async () => {
@@ -60,7 +57,7 @@ describe('backup', () => {
     expect(backup.settings.lcGoal).toBe(20);
     expect(backup.settings.remindMinutes).toBe(5);
     expect(backup.history).toEqual({ '2026-12-01': true });
-    expect(backup.friends).toHaveLength(1);
-    expect(backup.friends[0]).toMatchObject({ name: 'Ana', github: 'ana', leetcode: '' });
+    // Friends from backups made before the Friends list was removed are skipped.
+    expect(backup).not.toHaveProperty('friends');
   });
 });

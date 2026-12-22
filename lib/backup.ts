@@ -1,6 +1,5 @@
 import { browser } from 'wxt/browser';
-import { DEFAULT_SETTINGS, clampMinutes, dayKey, type Settings } from './core';
-import { MAX_FRIENDS, validUsername, type Friend } from './friends';
+import { DEFAULT_SETTINGS, clampMinutes, dayKey, validUsername, type Settings } from './core';
 import { isRecapDay } from './recap';
 import { MAX_FREEZES, emptyBook, type Keep, type StreakBook } from './streak';
 
@@ -12,7 +11,6 @@ export interface Backup {
   settings: Settings;
   /** Days on which the full goal was met. */
   history: Record<string, boolean>;
-  friends: Friend[];
   /** Freezes, kept days and best streak. Missing in backups made before streak protection. */
   book: StreakBook;
 }
@@ -20,14 +18,13 @@ export interface Backup {
 const NOT_A_BACKUP = 'This file is not a Code Streak backup';
 
 export async function makeBackup(): Promise<Backup> {
-  const stored = await browser.storage.local.get(['settings', 'history', 'friends', 'streakBook']);
+  const stored = await browser.storage.local.get(['settings', 'history', 'streakBook']);
   return {
     app: 'code-streak',
     version: 1,
     savedAt: new Date().toISOString(),
     settings: { ...DEFAULT_SETTINGS, ...(stored.settings as Partial<Settings>) },
     history: (stored.history as Record<string, boolean>) ?? {},
-    friends: (stored.friends as Friend[]) ?? [],
     book: { ...emptyBook(), ...(stored.streakBook as Partial<StreakBook>) },
   };
 }
@@ -89,21 +86,6 @@ export function readBackup(text: string): Omit<Backup, 'savedAt'> {
     }
   }
 
-  const friends: Friend[] = [];
-  if (Array.isArray(data.friends)) {
-    for (const item of data.friends) {
-      if (!isObject(item) || typeof item.name !== 'string' || !item.name.trim()) continue;
-      const friend: Friend = {
-        id: typeof item.id === 'string' && item.id ? item.id : crypto.randomUUID(),
-        name: item.name.trim().slice(0, 60),
-        leetcode: username(item.leetcode),
-        codeforces: username(item.codeforces),
-        github: username(item.github),
-      };
-      if (friend.leetcode || friend.codeforces || friend.github) friends.push(friend);
-    }
-  }
-
   const book = emptyBook();
   const b = isObject(data.book) ? data.book : {};
   const count = (value: unknown, max: number) =>
@@ -124,13 +106,12 @@ export function readBackup(text: string): Omit<Backup, 'savedAt'> {
     version: 1,
     settings,
     history,
-    friends: friends.slice(0, MAX_FRIENDS),
     book,
   };
 }
 
 /**
- * Restores a backup. Settings and friends are replaced; goal-met days are added
+ * Restores a backup. Settings are replaced; goal-met days are added
  * to the ones already here, so restoring never loses a day.
  */
 export async function restoreBackup(backup: Omit<Backup, 'savedAt'>): Promise<number> {
@@ -148,9 +129,7 @@ export async function restoreBackup(backup: Omit<Backup, 'savedAt'>): Promise<nu
   await browser.storage.local.set({
     settings: backup.settings,
     history,
-    friends: backup.friends,
     streakBook,
   });
-  await browser.storage.local.remove('friendsToday');
   return Object.keys(backup.history).length;
 }

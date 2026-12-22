@@ -14,8 +14,9 @@ import {
   streak,
   type Progress,
   type Settings,
+  lastWeek,
+  validUsername,
 } from './core';
-import { validUsername } from './friends';
 
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
@@ -156,19 +157,11 @@ describe('refresh', () => {
   });
 });
 
-describe('friends week', () => {
-  it('lists the last 7 days, oldest first, across a month end', async () => {
-    const { lastWeek } = await import('./friends');
+describe('last week', () => {
+  it('lists the last 7 days, oldest first, across a month end', () => {
     expect(lastWeek(new Date(2026, 11, 3, 10))).toEqual([
       '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30',
       '2026-12-01', '2026-12-02', '2026-12-03',
     ]);
-  });
-
-  it('marks a day active when any site shows activity', async () => {
-    const { activeWeek } = await import('./friends');
-    const now = new Date(2026, 11, 10, 10);
-    const week = activeWeek([{ '2026-12-04': 2 }, { '2026-12-10': 1, '2026-12-08': 0 }, {}], now);
-    expect(week).toEqual([true, false, false, false, false, false, true]);
   });
 });

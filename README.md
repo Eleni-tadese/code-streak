@@ -29,10 +29,7 @@ say the work was done.
 - **Toolbar popup.** One glance shows what is left today.
 - **Next to solve.** One unsolved LeetCode and Codeforces problem at my level.
   Topics go in order from basic to advanced, or I choose one myself.
-- **Friends, with no server.** Add friends by username to see their day next to
-  mine: today's problems and commits on each site, and which of the last 7 days
-  had any activity. The list stays in the browser.
-- **Backup.** Settings, goal-met days and friends can be saved to a file and
+- **Backup.** Settings and goal-met days can be saved to a file and
   restored, so reinstalling never loses a streak.
 - **Optional server and phone app.** Sign in with GitHub (no permissions asked)
   to get reminders on the phone, one streak across devices, and group or global
@@ -47,7 +44,6 @@ Code Streak needs only usernames.
 - No passwords, no tokens, and no login unless you choose the optional server.
 - Every request is sent without cookies, so the sites see a signed-out visitor.
 - No analytics. Without sign-in, everything is stored in the browser.
-- Friends are read from the same public pages, and are not told or sent anything.
 - Host access to the three sites only. No content scripts, no browsing history.
 
 The full rules are in [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
@@ -78,7 +74,7 @@ npm test
 
 The tests use [Vitest](https://vitest.dev) and cover the GitHub page readers,
 the daily goal and streak rules, what happens when a site cannot be reached,
-the friends week, and backup files, including hand-edited ones. Browser storage
+and backup files, including hand-edited ones. Browser storage
 is replaced by an in-memory fake, so the tests run in Node without a browser.
 
 ## Run it yourself
@@ -112,11 +108,10 @@ React and the three fonts, which ship inside the extension.
 ```
 lib/core.ts                Data, goal and streak logic, site requests
 lib/parse.ts               Readers for GitHub's public pages
-lib/friends.ts             Friends and their public activity
 lib/backup.ts              Backup files: save, check and restore
 lib/*.test.ts              Tests
 entrypoints/background.ts  Scheduled checks, badge and reminders
-components/                Dashboard, consistency map, friends, boards and popup
+components/                Dashboard, consistency map, boards and popup
 server/                    Optional server on Cloudflare Workers and D1
 mobile/                    Expo phone app (Android and iPhone)
 scripts/                   Site check, icon and chime generators

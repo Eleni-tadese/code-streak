@@ -22,7 +22,6 @@ import { RECAP_DAYS } from '@/lib/recap';
 import { FREEZE_EVERY, MAX_FREEZES, type DayState, type Keep } from '@/lib/streak';
 import { todayMessage, todayView, type TodayView } from '@/lib/view';
 import { Consistency } from './Consistency';
-import { Friends } from './Friends';
 import { NextToSolve } from './NextToSolve';
 import { ServerBoards } from './ServerBoards';
 import '@fontsource/crimson-pro/latin-600.css';
@@ -162,7 +161,6 @@ export function App() {
 
           <NextToSolve settings={settings} />
           <Consistency activity={activity} settings={settings} />
-          <Friends snapshot={snapshot} />
           <ServerBoards />
         </>
       )}
@@ -662,7 +660,7 @@ function AccountRow() {
   );
 }
 
-/** Saves settings, goal-met days and friends to a file, and restores them from one. */
+/** Saves settings and goal-met days to a file, and restores them from one. */
 function BackupRow() {
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -696,7 +694,7 @@ function BackupRow() {
       <span className="label">Backup</span>
       <p className="form-note">
         Uninstalling removes your streak history. Save a backup file to keep it; it holds your
-        usernames, goals, goal-met days and friends, and stays on your computer.
+        usernames, goals and goal-met days, and stays on your computer.
       </p>
       <div className="form-actions">
         <button className="btn" type="button" onClick={save}>

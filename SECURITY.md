@@ -31,7 +31,7 @@ Rules for anyone changing Code Streak, including the future server and phone app
    new invite codes, saving settings and the push address have tighter limits. Addresses are stored
    only as a keyed hash (the key is the `RATE_LIMIT_KEY` secret), and counts older than a day are deleted.
 7. **Deletion works.** A user can delete their account and all stored data in one step.
-8. **Friends and leaderboards show public activity only**, and a user can leave a group or hide from the global board.
+8. **Leaderboards show public activity only**, and a user can leave a group or hide from the global board.
 9. **Before sign-in exists, the server is closed to the internet.** Its user endpoints answer only on
    the computer itself, plus one development door for the phone app: a local Wi-Fi address, a random
    token of at least 24 characters from the git-ignored `server/.dev.vars`, and only reading or

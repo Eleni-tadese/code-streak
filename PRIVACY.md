@@ -67,29 +67,16 @@ solve (LeetCode shows only the latest 20, so this list grows over time), and the
 problems you marked as already solved. None of this is sent anywhere, and it is not
 part of the optional server sync.
 
-## Friends
-
-You can add friends by their usernames to see their progress next to yours.
-
-- For each friend, Code Streak reads the same public data it reads for you: recent
-  accepted LeetCode and Codeforces problems, public GitHub commits today, and the
-  LeetCode and GitHub activity calendars. From these it shows today's numbers and which
-  of the last 7 days had any activity. It is read without cookies.
-- The names and usernames you add, and today's numbers, are stored in your browser
-  only. Removing a friend deletes them.
-- Friends are checked only while the dashboard is open, at most every 15 minutes.
-- Nothing is sent to your friends, and they are not told. A username is public, so
-  anyone can view this same activity on the sites, with or without Code Streak.
-
-If leaderboards are added later, they will show only this same public activity.
-
 ## Backups
 
 In Settings you can save a backup file to your computer and restore it later, for
 example after reinstalling. The file holds your usernames, goals, reminder settings,
-the days you met your goal, your streak protection (freezes, rest days, kept days),
-and your friends list. It is saved only where you choose,
+and the days you met your goal and your streak protection (freezes, rest days, kept
+days). It is saved only where you choose,
 and Code Streak never sends it anywhere.
+
+Earlier versions had a Friends list in the browser. Updating deletes that list and its
+numbers, and restoring an older backup that holds friends skips them.
 
 ## Removing your data
 
@@ -164,12 +151,11 @@ server. If you sign in, in Settings:
   streak: your three usernames, goals, GitHub repos you leave out, time zone, rest
   days, and the days you met your goal or kept alive (with whether by a freeze, a
   rest day or a repair), for up to the last 400 days. It sends no problem titles,
-  friends, recap or reminder settings.
+  recap or reminder settings.
 - While signed in, the dashboard also shows your group boards and the global board
   from the server, the same as the phone app. From there you can join or start a
   group, leave one, set your board name, and turn the global board on or off; those
-  choices are sent to the server. Your username-only friends stay in the browser and
-  are never sent.
+  choices are sent to the server.
 - Signing out deletes the session on the server and in the browser. Deleting your
   account on the phone deletes everything on the server.
 

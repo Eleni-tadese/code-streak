@@ -17,7 +17,7 @@ import {
   type Group,
   type ServerBoard,
 } from '@/lib/server-boards';
-import { WeekStrip } from './Friends';
+import { WeekStrip } from './WeekStrip';
 
 const GLOBAL = 'global';
 

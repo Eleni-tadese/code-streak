@@ -814,7 +814,7 @@ button {
   grid-column: 1 / -1;
 }
 
-/* Friends panel: today's numbers for the user and their friends */
+/* Boards table: today's numbers for each person on a group or the global board */
 
 .friends-scroll {
   overflow-x: auto;
@@ -915,7 +915,7 @@ button {
   color: var(--error);
 }
 
-/* Last 7 days in the friends table. Ink, not green: activity is not a met goal. */
+/* Last 7 days in the boards table. Ink, not green: activity is not a met goal. */
 
 .mini-week {
   display: inline-flex;
@@ -1109,7 +1109,7 @@ button {
   gap: 8px 18px;
 }
 
-/* Friends board: order switch, places and the one encouraging line. */
+/* Boards: order switch, places and the one encouraging line. */
 .board-actions {
   display: flex;
   align-items: center;

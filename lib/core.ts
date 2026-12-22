@@ -149,6 +149,20 @@ export function dayKey(date = new Date()): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** The last 7 days as YYYY-MM-DD, oldest first, ending today. */
+export function lastWeek(now = new Date()): string[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(now);
+    date.setDate(date.getDate() - (6 - i));
+    return dayKey(date);
+  });
+}
+
+/** Letters, digits, dot, dash and underscore: all that the three sites allow in a username. */
+export function validUsername(value: string): boolean {
+  return /^[\w.-]{1,40}$/.test(value);
+}
+
 function startOfTodaySeconds(): number {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
