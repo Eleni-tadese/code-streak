@@ -1,5 +1,5 @@
 /** Usernames, daily goals, reminder times, sign-out and account delete. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import {
   SignedOut,
@@ -13,7 +13,8 @@ import {
   type Settings as SettingsInput,
 } from './api';
 import { ProveUsernames } from './Proof';
-import { getPushAddress, pushUnavailable } from './reminders';
+import { refreshReminders, remindersOn, setRemindersOn } from './localReminders';
+import { allowNotifications } from './reminders';
 import { SITE_COLOR, colors, fonts } from './theme';
 import { Button, Field, Link, Screen, Section, ui } from './ui';
 
@@ -47,7 +48,10 @@ export function Settings({
   const [goals, setGoals] = useState({ lcGoal: me.lcGoal, cfGoal: me.cfGoal, ghGoal: me.ghGoal });
   const [times, setTimes] = useState(me.reminderTimes);
   const [newTime, setNewTime] = useState('');
-  const [push, setPush] = useState(me.pushReminders);
+  const [push, setPush] = useState(false);
+  useEffect(() => {
+    void remindersOn().then(setPush);
+  }, []);
   const [pushNote, setPushNote] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,6 +82,8 @@ export function Settings({
     setStatus('Saving…');
     try {
       const saved = await saveMe(session, changes);
+      // New times or goals change the reminders scheduled on the phone.
+      await refreshReminders(session);
       setStatus('');
       onSaved(saved);
     } catch (e) {
@@ -98,23 +104,15 @@ export function Settings({
 
   async function togglePush(on: boolean) {
     setPushNote('');
-    if (!on) {
-      try {
-        await setPushAddress(session, '');
-        setPush(false);
-      } catch (e) {
-        failed(e);
-      }
-      return;
+    if (on) {
+      const problem = await allowNotifications();
+      if (problem) return setPushNote(problem);
     }
-    const result = await getPushAddress();
-    if ('problem' in result) return setPushNote(result.problem);
-    try {
-      await setPushAddress(session, result.token);
-      setPush(true);
-    } catch (e) {
-      failed(e);
-    }
+    await setRemindersOn(on, session);
+    setPush(on);
+    // Reminders now come from the phone; an address left by an older app version would send them twice.
+    if (me.pushReminders) await setPushAddress(session, '').catch(() => undefined);
+    if (on) setPushNote('Reminders are set on this phone, and come even without internet.');
   }
 
   function confirmDelete() {
@@ -134,7 +132,6 @@ export function Settings({
     );
   }
 
-  const unavailable = pushUnavailable();
 
   return (
     <Screen>
@@ -163,10 +160,9 @@ export function Settings({
             value={push}
             onValueChange={(on) => void togglePush(on)}
             trackColor={{ true: colors.ink, false: colors.borderStrong }}
-            disabled={Boolean(unavailable) && !push}
           />
         </View>
-        {pushNote || unavailable ? <Text style={ui.small}>{pushNote || unavailable}</Text> : null}
+        {pushNote ? <Text style={ui.small}>{pushNote}</Text> : null}
         <Text style={ui.small}>
           At these times, if the day's goal is still open, you get a reminder. Times are in {me.timeZone.replace(/_/g, ' ')}.
         </Text>

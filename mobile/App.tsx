@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as Linking from 'expo-linking';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
+import { refreshReminders, setRemindersOn } from './src/localReminders';
 import { SignIn } from './src/SignIn';
 import { Settings } from './src/Settings';
 import { Today } from './src/Today';
@@ -33,6 +34,8 @@ export default function App() {
 
   const signedOut = useCallback(() => {
     void forgetSession();
+    // Reminders belong to the account; signing out cancels them.
+    void setRemindersOn(false, null);
     setSession((old) => {
       if (old) setLastServer(old.server);
       return null;
@@ -58,6 +61,16 @@ export default function App() {
     },
     [signedOut],
   );
+
+  // Opening the app (or coming back to it) brings the phone's reminders up to date.
+  useEffect(() => {
+    if (!session) return;
+    void refreshReminders(session);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshReminders(session);
+    });
+    return () => sub.remove();
+  }, [session]);
 
   useEffect(() => {
     void loadSession().then(async (saved) => {

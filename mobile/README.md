@@ -91,19 +91,20 @@ This needs free accounts at Expo and Firebase. Do it once.
    accepts.
 6. In the app, go to **Settings** and turn on **Remind me on this phone**. Allow
    notifications.
-7. Add a reminder time a minute or two from now, and tap **Save**. Make sure the goal
+7. Add a reminder time a few minutes from now, and tap **Save**. Make sure the goal
    is still open.
-8. Run the server with the timer test route:
-   `cd server && npx wrangler dev --ip 0.0.0.0 --test-scheduled`.
-9. After the reminder time, run on the computer:
-   `curl "http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*"`
-   The server prints `Sent 1 reminder(s)`, and the phone shows the notification.
-   A reminder is sent at most 30 minutes after its time, and once per day for each time.
+8. Turn on airplane mode. At the reminder time the phone still shows the reminder:
+   reminders are scheduled on the phone for the next 7 days, so they need no internet.
+9. Turn the internet back on and meet the goal. When the app is opened, or when the
+   phone runs its background refresh (Android decides when, usually every 15 to 60
+   minutes), today's remaining reminders are dropped.
+
+Firebase is only needed by older builds, which had the server send reminders.
 
 ## Going live (Cloudflare, free plan)
 
 Run these in `server/`. The free Workers plan covers the server, the database and the
-15-minute timer.
+timer, which runs every minute.
 
 1. Sign in to Cloudflare from the computer: `npx wrangler login` (a browser page opens).
 2. Make the online database: `npx wrangler d1 create code-streak`. It prints a

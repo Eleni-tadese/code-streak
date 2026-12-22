@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SignedOut, checkNow, fetchToday, type Session, type Site, type TodayView } from './api';
+import { refreshReminders } from './localReminders';
 import { MOOD_COLOR, SITE_COLOR, SITE_NAME, colors, fonts } from './theme';
 import { Button, Link, Screen, ui } from './ui';
 
@@ -41,6 +42,8 @@ export function Today({
       try {
         const next = variant.current++;
         setView(check ? await checkNow(session, next) : await fetchToday(session, next));
+        // A check may show the goal met: then today's reminders on the phone are dropped.
+        if (check) void refreshReminders(session);
       } catch (e) {
         if (e instanceof SignedOut) return onSignedOut();
         setError((e as Error).message);

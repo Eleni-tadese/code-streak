@@ -98,9 +98,11 @@ If you choose to use it, the server stores only:
 - your three usernames and daily goals, including any GitHub repos you leave out,
 - your time zone, so "today" starts at your midnight, not the server's,
 - your reminder times, and when the last reminder was sent, so you get each one once,
-- an address for sending push notifications to your phone. Notifications go through
-  Expo's push service (which passes them to Google or Apple) and contain only the
-  reminder text, such as "2 LeetCode and 1 Codeforces left",
+- an address for sending push notifications to your phone, only from older versions
+  of the phone app. Notifications go through Expo's push service (which passes them to
+  Google or Apple) and contain only the reminder text, such as "2 LeetCode and 1
+  Codeforces left". The current app schedules reminders on the phone instead and
+  removes this address,
 - for each day, how many problems and commits it counted on each site, and whether
   you met your goal, so your streak is the same on every device. Problem titles and
   repository names are not stored.
@@ -144,8 +146,15 @@ Group boards do not need proof: their members invite each other.
 The phone app keeps only the server address and its sign-in session, in the phone's
 secure storage (Keychain on iPhone, Keystore on Android). It sends the phone's time
 zone, such as "Africa/Addis_Ababa", so reminders come at your local times. It asks
-to send notifications only when you turn reminders on, and turning them off removes
-the push address from the server.
+to send notifications only when you turn reminders on.
+
+Reminders are scheduled on the phone itself, for your reminder times over the next
+7 days, so they come even without internet. While the phone is online, the app asks
+the server about today in the background (as often as the phone allows, usually every
+15 to 60 minutes) and drops today's remaining reminders once the goal is met. If the
+phone stays offline, it cannot know, so a reminder may come after you finished on
+another device. The phone keeps only whether reminders are on, next to the sign-in
+session. Turning reminders off cancels every scheduled one.
 
 The server also stores your rest days, and the days you sent from the extension (see
 below) that were kept alive by a freeze, a rest day or a repair.

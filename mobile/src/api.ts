@@ -36,6 +36,8 @@ export interface Me {
   ghExclude: string;
   timeZone: string;
   reminderTimes: string[];
+  /** Weekdays with no goal, 0 Sunday to 6 Saturday. */
+  restDays: number[];
   /** The name on boards; '' shows the GitHub (or other) username. */
   boardName: string;
   onGlobal: boolean;
