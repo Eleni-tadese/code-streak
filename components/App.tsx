@@ -481,7 +481,7 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
             checked={draft.window}
             onChange={(e) => change({ window: e.target.checked })}
           />
-          Open a small reminder window in front of the browser
+          Open a small reminder window in front of other windows
         </label>
         <label className="check">
           <input
@@ -530,7 +530,7 @@ function SettingsForm({ settings, open }: { settings: Settings; open: boolean })
         </fieldset>
         <p className="form-note">
           Code Streak reads only your public profiles, using these usernames. It never asks for a
-          password, and everything it stores stays in this browser, unless you choose to sign in to a
+          password, and everything it stores stays on this computer, unless you choose to sign in to a
           server below.
         </p>
         <div className="form-actions">
