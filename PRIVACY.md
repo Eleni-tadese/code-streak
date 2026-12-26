@@ -83,6 +83,25 @@ numbers, and restoring an older backup that holds friends skips them.
 Uninstalling the extension deletes everything it stored. A backup file you saved stays
 on your computer until you delete it.
 
+## Laptop app
+
+The laptop app (the `desktop` folder) shows the same pages and follows the same rules
+as the extension. What is different:
+
+- Your data is kept in one file, `storage.json`, in the app's data folder on your
+  computer (`%APPDATA%\Code Streak` on Windows), not in a browser. Uninstalling the
+  app leaves that folder; delete it to remove everything.
+- The app reads the three sites itself, without cookies. Its requests carry the name
+  "CodeStreak" and its version, and nothing about you except the usernames you typed.
+- Its pages ship inside the app and load nothing from the web. Links to LeetCode,
+  Codeforces and GitHub open in your own browser.
+- After it is installed, it starts when you sign in to the computer, so reminders can
+  come. You can turn that off in the tray menu.
+- Signing in to the Code Streak server is optional, as in the extension, and sends the
+  same things. GitHub's page opens in a separate window that remembers nothing once it
+  closes. The sign-in session is kept in the same data file.
+- It does not update itself and has no analytics.
+
 ## Server (optional)
 
 A small Code Streak server lets reminders reach a phone away from the computer. It runs

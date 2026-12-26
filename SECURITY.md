@@ -14,6 +14,21 @@ Rules for anyone changing Code Streak, including the future server and phone app
 5. **Errors over guesses.** If a site's answer is not in the expected form, show an error. Never show a number that might be wrong. `npm run check:sites` verifies the readers against the live sites.
 6. **No remote code.** Fonts, sounds and scripts ship inside the extension.
 
+## Laptop app
+
+The rules above hold for the laptop app (`desktop/`) too. In place of browser permissions:
+
+1. **Pages are closed in.** Every window runs sandboxed, with context isolation and no Node access.
+   A page reaches the main part only through the few named requests in `desktop/src/preload.ts`,
+   and the main part answers them only for the app's own pages.
+2. **No remote code or content.** Pages are served from inside the app under a content security
+   policy that allows only the app's own files. Web links open in the user's browser.
+3. **Pages cannot call the web.** The main part reads the three sites, always without cookies. For a
+   page it fetches from one place only: the Code Streak server the user signed in to.
+4. **Sign-in is its own window** with a separate session that is cleared when it closes. It gets no
+   preload script. The window is closed when the server sends it to `codestreak://auth`; that address
+   is never loaded or handed to the system.
+
 ## When a server is added
 
 1. **Store the minimum:** an account id, the three usernames, goals (including left-out repos), a time zone, rest days, reminder times, a push-notification address, per-day counts with whether the goal was met, and kept days (freeze, rest or repair). No problem titles or repository names. Nothing else.
