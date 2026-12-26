@@ -1,5 +1,6 @@
 // Draws the Code Streak icon (an amber flame on an ink tile) and writes it as
-// PNG files: public/icon for the extension, mobile/assets for the phone app.
+// PNG files: public/icon for the extension, mobile/assets for the phone app,
+// desktop/assets for the laptop app.
 // No image libraries needed.
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -156,4 +157,7 @@ writeFileSync(`${app}/splash-icon.png`, drawIcon(1024));
 writeFileSync(`${app}/favicon.png`, drawIcon(48));
 // The flame shown at the top of the first screen.
 writeFileSync(`${app}/flame.png`, drawIcon(192, flameOnly(1.3)));
-console.log('Icons written to public/icon and mobile/assets');
+// The laptop app: the installer and the Start menu use one large icon.
+mkdirSync('desktop/assets', { recursive: true });
+writeFileSync('desktop/assets/icon.png', drawIcon(512));
+console.log('Icons written to public/icon, mobile/assets and desktop/assets');

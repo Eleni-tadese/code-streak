@@ -5,5 +5,5 @@ import { WxtVitest } from 'wxt/testing/vitest-plugin';
 // The server and the phone app have their own setups in server/ and mobile/.
 export default defineConfig({
   plugins: [WxtVitest()],
-  test: { exclude: [...configDefaults.exclude, 'server/**', 'mobile/**'] },
+  test: { exclude: [...configDefaults.exclude, 'server/**', 'mobile/**', 'desktop/**'] },
 });

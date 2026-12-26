@@ -100,6 +100,19 @@ shows a banner if you forget.
 `npm run build:firefox` builds a Firefox version. It builds, but I have not
 tested it in Firefox yet.
 
+### As a laptop app
+
+The same dashboard and reminders also run as a Windows app with a tray icon, with
+no browser open:
+
+```
+cd desktop
+npm install
+npm start
+```
+
+`npm run dist` in that folder makes an installer. See [desktop/README.md](desktop/README.md).
+
 ## Built with
 
 TypeScript, React and [WXT](https://wxt.dev). No runtime dependencies beyond
@@ -114,6 +127,7 @@ entrypoints/background.ts  Scheduled checks, badge and reminders
 components/                Dashboard, consistency map, boards and popup
 server/                    Optional server on Cloudflare Workers and D1
 mobile/                    Expo phone app (Android and iPhone)
+desktop/                   Laptop app (Electron) with a tray icon
 scripts/                   Site check, icon and chime generators
 ```
 

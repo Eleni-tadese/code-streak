@@ -3,6 +3,6 @@
   "compilerOptions": {
     "jsx": "react-jsx"
   },
-  // The server and the phone app have their own TypeScript setups.
-  "exclude": ["node_modules", ".output", "server", "mobile"]
+  // The server, the phone app and the laptop app have their own TypeScript setups.
+  "exclude": ["node_modules", ".output", "server", "mobile", "desktop"]
 }

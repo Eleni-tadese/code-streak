@@ -1,0 +1,13 @@
+/* Only in the laptop app, on top of components/app.css. */
+
+/* Before the usernames are set there are no cards, only the heading and the
+   form. In an app window they sit in the middle, as one column. */
+.app:not(:has(.cards)) {
+  width: min(100% - 40px, 640px);
+  padding-top: clamp(24px, 6vh, 72px);
+}
+
+/* An app window is usually smaller than a browser tab: start a little higher. */
+.app {
+  padding-top: clamp(24px, 6vh, 80px);
+}
